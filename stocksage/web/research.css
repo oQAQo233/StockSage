@@ -29,8 +29,8 @@ h1{font-size:22px}
 #switch button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #11223322}
 #chart svg{width:100%;display:block}
 text{font:13px 'Segoe UI';fill:#687d88}
-circle{cursor:pointer;stroke:white;stroke-width:2;fill:#008b7d}
-circle:hover,circle:focus,circle.active{fill:#ee8b28;stroke:#ffdfb5;stroke-width:4}
+#chart circle{cursor:pointer;stroke:white;stroke-width:2;fill:#008b7d}
+#chart circle:hover,#chart circle:focus,#chart circle.active{fill:#ee8b28;stroke:#ffdfb5;stroke-width:4}
 .note span:first-child,a{color:var(--green)}
 #news button{border-top:1px solid #edf1f2;padding:14px 9px}
 #news small{flex-shrink:0}
@@ -84,3 +84,5 @@ main.wide aside{display:none}
  #canvas svg{min-width:510px}
  .tools{gap:5px}
 }
+header a{color:#adf0de;text-decoration:none;white-space:nowrap}
+#locate{font-size:13px;text-decoration:none;margin-right:8px}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StockSage · 全局知识图谱</title>
+<link rel="stylesheet" href="/research.css">
+<link rel="stylesheet" href="/global.css">
+<script defer src="/global.js"></script>
+<header>
+<strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#67e1bf"/><path d="M5 20L12 12L17 17L25 8M18 8H25V15" fill="none" stroke="#102e36" stroke-width="2.5"/></svg>StockSage</strong>
+<a id="back" href="/research">个股研究</a><b>全局图谱</b><span id="label"></span>
+</header>
+<div id="workspace">
+ <svg id="map" aria-label="全局知识网络"><g id="world"></g></svg>
+ <div id="top">
+   <input type="search" id="find" placeholder="搜索公司、代码、新闻或实体" aria-label="全局搜索" autocomplete="off">
+   <button id="filters">筛选</button>
+   <button id="reset">全局概览</button>
+   <div id="results" hidden></div>
+ </div>
+ <section id="options" hidden>
+   <h2>节点类型</h2><div id="types"></div>
+   <h2>关系类型</h2><div id="relations"></div>
+   <h2>报道日期</h2>
+   <input id="start" type="date" aria-label="开始日期"><input id="end" type="date" aria-label="结束日期">
+   <button id="clear">重置筛选</button>
+ </section>
+ <section id="panel" hidden><button id="close" aria-label="关闭详情">×</button><div id="info"></div></section>
+ <div id="empty" hidden>当前条件下没有可见关系</div>
+ <div id="bottom">
+   <div id="tools"><button id="less" aria-label="缩小">−</button><button id="fit">居中</button><button id="more" aria-label="放大">＋</button><button id="all">全部节点</button></div>
+   <div id="legend"></div>
+   <div id="status" role="status">正在读取知识图谱…</div>
+ </div>
+</div>
+</html>

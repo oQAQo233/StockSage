@@ -63,6 +63,9 @@ function follow(company, article) {
 
 function select(item, reveal=false) {
   selected = item;
+  const params = new URLSearchParams({code:stock.code, aid:item?.ids?.[0] || ""});
+  $("locate").href = "/global?" + params;
+  history.replaceState(null,"","/research?" + params);
   [...$("news").children].forEach((node,i) => pressed(node,articles[i] === item));
   draw();
   renderNetwork();
@@ -182,7 +185,9 @@ fetch("/api/research").then(r=>r.json()).then(data=>{
   stocks = data.stocks;
   initNetwork();
   $("label").textContent = data.label;
-  filter();
+  const params = new URLSearchParams(location.search);
+  const company = stocks.find(s=>s.code===params.get("code"));
+  filter(company,company?.news.find(n=>n.ids.includes(params.get("aid"))));
 }).catch(error => {
   $("label").textContent = "加载失败，请检查本地服务后刷新";
   console.error(error);

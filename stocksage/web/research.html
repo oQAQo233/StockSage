@@ -8,7 +8,7 @@
 <script defer src="/research.js"></script>
 <header>
   <strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#67e1bf"/><path d="M5 20L12 12L17 17L25 8M18 8H25V15" fill="none" stroke="#102e36" stroke-width="2.5"/></svg>StockSage</strong>
-  <b>个股研究</b><span id="label">正在加载研究数据…</span>
+  <b>个股研究</b><a href="/global">全局图谱</a><span id="label">正在加载研究数据…</span>
 </header>
 <main>
   <aside><h2>研究列表 <small id="count"></small></h2>
@@ -20,7 +20,7 @@
       <div class="row"><h1 id="company"></h1><small id="range"></small></div>
       <div class="row modes">
         <div><button id="showGraph">知识图谱</button><button id="showChart">行情走势</button></div>
-        <button id="expand">展开画布</button>
+        <div><a id="locate" href="/global">全局定位 ↗</a> <button id="expand">展开画布</button></div>
       </div>
       <div id="network">
         <div class="row tools">

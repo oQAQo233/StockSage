@@ -21,7 +21,7 @@ def read_links(database, cutoff):
             for code in row["ts_codes"]:
                 for t in row["triples"]:
                     links[run, code, row["article_id"]].append(dict(
-                        subject=t["subject"], predicate=t["predicate"], object=t["object"],
+                        subject=t["subject"], predicate=t["predicate"], object=t["object"], role=t.get("role"),
                         quote=(row.get("evidence") or {}).get("quote", "")))
     return links
 
@@ -54,8 +54,8 @@ def load_batches(folder: Path, database=None):
             relations = [t for aid in ids for t in links[run, stock["code"], aid]]
             events = []
             for event in article["accepted_events"]:
-                events.append(dict(kind=event["event_type"], summary=event["summary"],
-                    participants=[dict(name=p["name"], role=p["role"],
+                events.append(dict(id=event.get("event_id"), kind=event["event_type"], summary=event["summary"],
+                    participants=[dict(name=p["name"], role=p["role"], code=p.get("ts_code"),
                                        quote=event["evidence"][p["evidence_index"]]["quote"])
                                   for p in event["participants"]]))
             stock["news"].append(dict(
