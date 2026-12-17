@@ -7,6 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 
 WEB = Path(__file__).parent / "web"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/topics": ("topics.html", "text/html; charset=utf-8"),
+          "/topics.css": ("topics.css", "text/css; charset=utf-8"),
+          "/topics.js": ("topics.js", "text/javascript; charset=utf-8"),
           "/compare": ("compare.html", "text/html; charset=utf-8"),
           "/compare.js": ("compare.js", "text/javascript; charset=utf-8"),
           "/compare.css": ("compare.css", "text/css; charset=utf-8"),
@@ -44,16 +47,20 @@ def make_handler(report, workbench=None):
 
         def do_GET(self):
             url = urlsplit(self.path)
-            if url.path in {"/api/research", "/api/graph/global"}:
+            if url.path in {"/api/research", "/api/graph/global", "/api/topics"}:
                 from .workbench import from_dashboard
                 from .network import build_network
                 data = workbench if workbench is not None else from_dashboard(report)
+                if url.path == "/api/topics":
+                    from .topics import build_topics
+                    return self.send(200, build_topics(data))
                 return self.send(200, data if url.path == "/api/research" else build_network(data))
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
                 if asset not in {"/research", "/research.css", "/research.js", "/relations.js",
                                  "/global", "/global.css", "/global.js", "/paths.js",
-                                 "/compare", "/compare.js", "/compare.css"}:
+                                 "/compare", "/compare.js", "/compare.css",
+                                 "/topics", "/topics.css", "/topics.js"}:
                     return self.send(404, dict(error="资源不存在"))
                 filename, mime = ASSETS[asset]
                 return self.send(200, (WEB / filename).read_bytes(), mime)

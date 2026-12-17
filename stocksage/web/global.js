@@ -429,17 +429,35 @@ function bind(){
   window.addEventListener("pagehide",save);
 }
 
-fetch("/api/graph/global").then(r=>r.json()).then(data=>{
+fetch("/api/graph/global").then(r=>r.json()).then(async data=>{
+  const params=new URLSearchParams(location.search);
+  const topic=params.get("topic");
+  if(topic){
+    const topics=await fetch("/api/topics").then(r=>r.json());
+    const rows=topics.topics.find(t=>t.name===topic)?.matches||[];
+    const pairs=new Set(rows.filter(r=>!params.has("strict")||
+      r.evidence.some(e=>["抽取关系","审核事件"].includes(e.source))).map(r=>r.code+"/"+r.aid));
+    data.edges=data.edges.map(e=>({...e,evidence:e.evidence.filter(r=>pairs.has(r.code+"/"+r.aid))}))
+      .filter(e=>e.evidence.length);
+    const ids=endpoints(data.edges);
+    data.nodes=data.nodes.filter(n=>ids.has(n.id));
+    data.version+="."+topic+"."+params.has("strict");
+    data.label=topic+" · 相关报道子图";
+    $("topics").textContent=topic+" ↗";
+    $("topics").href="/topics?"+params;
+    $("reset").textContent="退出主题";
+    $("reset").addEventListener("click",()=>location.assign("/global"));
+  }
   data.nodes.forEach(n=>nodes.set(n.id,n));
   edges=data.edges.map((e,idx)=>({...e,idx}));
   key="stocksage.network."+data.version;
   try{state=JSON.parse(sessionStorage.getItem(key));}catch{}
   const restored=!!state;
   state ||= defaults();
+  if(topic&&!restored) state.full=true;
   $("label").textContent=data.label+" · 双击展开，拖动调整";
   filters();bind();
   refresh(!restored);
-  const params=new URLSearchParams(location.search);
   const code=params.get("code"),aid=params.get("aid");
   const focus=params.get("focus");
   if(nodes.has(focus)){

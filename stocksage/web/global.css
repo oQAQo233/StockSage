@@ -63,3 +63,4 @@ h2{margin:0 0 9px}
  #top{gap:2px}#top button{padding:6px;font-size:12px}
  #top input{padding:6px}
 }
+@media(max-width:740px){header{gap:12px;overflow-x:auto}header span{display:none}}

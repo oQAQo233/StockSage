@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StockSage · 主题探索</title>
+<link rel="stylesheet" href="/research.css">
+<link rel="stylesheet" href="/topics.css">
+<script defer src="/topics.js"></script>
+<header>
+<strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#67e1bf"/><path d="M5 20L12 12L17 17L25 8M18 8H25V15" fill="none" stroke="#102e36" stroke-width="2.5"/></svg>StockSage</strong>
+<a href="/research">个股研究</a><a href="/global">全局图谱</a><a href="/compare">公司对比</a><b>主题探索</b><span id="label"></span>
+</header>
+<main>
+  <aside><h2>产业与主题</h2>
+    <input type="search" id="search" placeholder="查主题、公司或关键词" aria-label="搜索主题">
+    <div id="topics"></div>
+    <small id="coverage"></small>
+  </aside>
+  <section id="content" hidden>
+    <article>
+      <div class="row"><h1 id="title"></h1><a id="graph">主题图谱 ↗</a></div>
+      <div id="stats"></div>
+      <label><input id="strict" type="checkbox">仅关系或事件命中</label>
+      <p id="tags"></p>
+      <div id="trend"></div>
+    </article>
+    <article>
+      <div class="row"><h2>关联公司</h2><a id="compare">对比行情 ↗</a></div>
+      <small>勾选 2–6 家对比行情。点击公司名称查看命中依据。</small>
+      <div id="companies"></div>
+    </article>
+    <article>
+      <h2>相似报道</h2>
+      <small>根据标题及摘录的 TF-IDF 余弦相似度分组。每组内任意两篇相似度至少 0.22，可能涉及不同事件。</small>
+      <div id="groups"></div>
+    </article>
+  </section>
+  <article id="detail" hidden></article>
+  <article id="message">正在整理主题…</article>
+</main>
+</html>

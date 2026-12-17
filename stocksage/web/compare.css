@@ -45,3 +45,4 @@ i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
  #choices{max-height:138px;display:grid;grid-template-columns:1fr 1fr}
  #choices button{margin:0}
 }
+@media(max-width:540px){header strong{font-size:0;gap:0}}

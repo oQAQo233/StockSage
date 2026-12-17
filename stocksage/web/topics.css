@@ -1,0 +1,38 @@
+main{grid-template-columns:230px minmax(0,1fr) minmax(310px,27%)}
+aside,#detail{position:sticky;top:12px;max-height:calc(100dvh - 110px);overflow:auto}
+a{text-decoration:none}
+#topics button,#companies button,#groups button{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px}
+#topics{margin-bottom:14px}
+#topics small,#companies small{white-space:nowrap}
+h2{margin-bottom:10px}
+#title{font-size:25px}
+#stats{display:flex;gap:30px;margin:12px 0}
+#stats b{font-size:22px;display:block}
+#stats div{color:#245262}
+label{display:flex;align-items:center;gap:8px;font-size:13px}
+input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:#008878}
+#tags span,#detail .tag{display:inline-block;border-radius:6px;background:#eef3f6;color:#465d6e;padding:3px 9px;font-size:12px;margin:0 6px 4px 0}
+#graph,#compare{padding:7px 12px;border-radius:8px;background:#00796b;color:white;font-size:13px}
+#trend{border-top:1px solid #e1e8eb;padding-top:12px}
+#trend svg{display:block;width:100%;height:110px}
+#companies>div{display:flex;gap:10px;align-items:center;margin:4px 0}
+#companies button{padding:9px}
+#companies button span{margin-right:auto;font-weight:600}
+#companies button small{font-size:12px}
+#companies button em{font-size:12px;font-style:normal;color:#576f7b}
+#groups button{font-size:13px}
+#groups b{display:block;margin-top:15px}
+#detail section{border-top:1px solid #e1e8eb;padding-top:12px;margin-top:14px}
+#detail h3{font-size:16px}
+#detail a{display:block;margin:9px 0;font-size:13px}
+#detail blockquote{overflow-wrap:anywhere;margin:6px 0 14px}
+#detail details{margin:8px 0}
+#detail summary{cursor:pointer}
+@media(max-width:1100px){
+ main{grid-template-columns:200px minmax(0,1fr)}aside{grid-row:1/3}
+ #detail{grid-column:2;position:static;max-height:none}
+}
+@media(max-width:740px){
+ main{display:block}aside{position:static}#topics{display:flex;overflow:auto}#topics button{white-space:nowrap}
+ #companies button{flex-wrap:wrap}#stats{gap:18px}header b{display:block}
+}
