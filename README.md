@@ -166,3 +166,15 @@ python run.py --data-dir data/real_sample --news-source snapshot --news-snapshot
 ```
 
 第一条使用虚构冻结样本与本地模拟 LLM HTTP 服务，无需外网或密钥。实际股票研究、文档导入、任务/会话恢复、配置与边界见[三层架构使用说明](docs/three_layer_research.md)，验收结论见[本次实施验收](docs/three_layer_acceptance.md)。
+
+## 个股研究工作台
+
+运行原有演示后，从侧栏进入“打开研究工作台”，或访问 http://127.0.0.1:8765/research 。此模式使用当前演示报告中的行情和新闻。
+
+如已有多公司历史报告（本机 output 目录，未随 Git 分发），可单独运行以下命令后访问 http://127.0.0.1:8770/ 。
+
+```powershell
+.venv/Scripts/python.exe -m stocksage.workbench output/multi_stock_analysis_20261130 --port 8770
+```
+
+历史模式读取 summary.json 和 batches/*.json，仅展示事件窗口内保存的日线和报告中的模型解读。搜索匹配公司名、代码、新闻标题及摘录。点击图中圆点可轮换同一对齐日的报道。页面不请求实时行情或调用模型。

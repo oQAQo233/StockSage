@@ -7,11 +7,14 @@ from urllib.parse import parse_qs, urlsplit
 
 WEB = Path(__file__).parent / "web"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/research": ("research.html", "text/html; charset=utf-8"),
+          "/research.css": ("research.css", "text/css; charset=utf-8"),
+          "/research.js": ("research.js", "text/javascript; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8")}
 
 
-def make_handler(report):
+def make_handler(report, workbench=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             pass
@@ -33,6 +36,15 @@ def make_handler(report):
 
         def do_GET(self):
             url = urlsplit(self.path)
+            if url.path == "/api/research":
+                from .workbench import from_dashboard
+                return self.send(200, workbench if workbench is not None else from_dashboard(report))
+            if report is None:
+                asset = "/research" if url.path == "/" else url.path
+                if asset not in {"/research", "/research.css", "/research.js"}:
+                    return self.send(404, dict(error="资源不存在"))
+                filename, mime = ASSETS[asset]
+                return self.send(200, (WEB / filename).read_bytes(), mime)
             if url.path == "/graph/interactive":
                 from . import visualization
                 symbol = parse_qs(url.query).get("symbol", [None])[0]
@@ -63,8 +75,8 @@ def make_handler(report):
     return Handler
 
 
-def serve(report, host="127.0.0.1", port=8765):
-    with ThreadingHTTPServer((host, port), make_handler(report)) as server:
+def serve(report, host="127.0.0.1", port=8765, *, workbench=None):
+    with ThreadingHTTPServer((host, port), make_handler(report, workbench)) as server:
         print(f"打开 http://{host}:{port}  查看演示，按 Ctrl+C 停止。", flush=True)
         try:
             server.serve_forever()

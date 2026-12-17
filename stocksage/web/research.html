@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockSage · 个股研究</title>
+<link rel="stylesheet" href="/research.css">
+<script defer src="/research.js"></script>
+<header>
+  <strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#67e1bf"/><path d="M5 20L12 12L17 17L25 8M18 8H25V15" fill="none" stroke="#102e36" stroke-width="2.5"/></svg>StockSage</strong>
+  <b>个股研究</b><span id="label">正在加载研究数据…</span>
+</header>
+<main>
+  <aside><h2>研究列表 <small id="count"></small></h2>
+    <input type="search" id="search" aria-label="搜索公司、代码或新闻" placeholder="搜索公司、代码或新闻">
+    <div id="stocks"></div>
+  </aside>
+  <section id="center" hidden>
+    <article>
+      <div class="row"><h1 id="company"></h1><small id="range"></small></div>
+      <div class="row"><div id="price"></div><div id="switch"><button id="line">走势</button><button id="volume">成交量</button></div></div>
+      <div id="chart"></div>
+      <div class="row note"><span>● 新闻对齐日 · 点击圆点查看报道</span><span id="hover"></span></div>
+    </article>
+    <article><h2 id="heading"></h2><div id="news"></div></article>
+  </section>
+  <article id="detail" hidden></article>
+</main>
+</html>
