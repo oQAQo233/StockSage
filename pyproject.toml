@@ -17,6 +17,7 @@ kggen = ["kg-gen"]
 [project.scripts]
 stocksage-graph = "stocksage.visualization:main"
 stocksage-tushare = "stocksage.tushare.__main__:main"
+stocksage-research = "stocksage.research:main"
 
 [tool.setuptools.packages.find]
 include = ["stocksage*"]
@@ -27,4 +28,4 @@ stocksage = ["web/*.html", "web/*.css", "web/*.js"]
 "stocksage.news_knowledge" = ["assets/md/*.md", "assets/fixtures/*", "assets/gold/*", "assets/corpus/*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "validation"]

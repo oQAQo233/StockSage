@@ -13,6 +13,10 @@
 - **[架构与接口](docs/架构与接口.md)**：目录职责、数据契约、HTTP API、智能体扩展方式。
 - **[实验说明](docs/实验说明.md)**：预测时点、时间验证、模型边界与复现方法。
 - **[Tushare 市场数据与本地知识库](docs/Tushare市场数据与知识库.md)**：按股票范围和日期采集证券、公司、行情、股东及公司行动，供后续知识融合调用。
+- **[新闻图谱与证券目录关联智能体](docs/graph_entity_linking.md)**：将 NewsKG 实体关联到本地证券目录，保留证据、歧义候选和处理时点，支持断点续跑及按股票查询。
+- **[按新闻或主题搜股票](docs/news_stock_discovery.md)**：查询已映射股票、查看图谱关系与同篇提及的区别，以及导出待核对关联。
+- **[智能体参与新闻事件融合](docs/news_event_fusion.md)**：模型提取事件及参与方角色、复核原文和金额归属，并将可引用的来源主张接入股票报告。
+- **[新闻与股票走势融合](docs/news_price_fusion.md)**：按新闻发布时间对齐前后日线涨跌幅和成交量，由智能体结合事件角色、反例和数据限制给出可追溯的关联解释。
 
 ## 快速运行
 
@@ -150,3 +154,15 @@ python run.py --data-dir data/real_sample --news-source snapshot --news-snapshot
 当前“智能体”是职责清晰的**确定性角色服务**。新闻知识角色已整合 newskg 的来源、正文转换、去重和规则/可选 LLM/KGGen 抽取。CSV 保留已有人工证券与事件标签；外部新闻只做精确代码/长别名匹配，不确定时保留未关联，事件未分类时明确标记。尚未实现 LLM 自主规划、连续调度、可靠实体消歧、完整事件抽取或自动交易。情绪仍为简化词典。知识图谱为内存属性图并随报告导出，尚未接入 Neo4j。
 
 合成价格生成过程有意包含微弱新闻信号，仅验证链路。预测效果、新闻与价格的时间相关性、线性特征贡献均不能作为真实市场可预测性或因果关系的证明。默认报告中的金额单位为模拟价格；v1 真实入口统一人民币、股数及单一复权口径。
+# 三层研究应用
+
+120 积分 Tushare 账号现可使用 `collect --daily-only --symbols ...`，跳过证券目录等高权限接口；研究入口支持 `--market --market-mode daily-only`。命令与可选名称清单导入见[仅日线采集说明](docs/daily_only_collection.md)。
+
+已新增可持久化的本地研究闭环：指定证券与日期，准备市场数据和新闻，查询版本化知识，生成带原文位置与行情来源的 JSON/Markdown 报告。旧 demo、新闻与 Tushare 入口保持兼容。
+
+```powershell
+.venv/Scripts/python.exe -m stocksage.research demo --output output/research_acceptance
+.venv/Scripts/python.exe -m validation.run_all --result output/research_acceptance/regression.json
+```
+
+第一条使用虚构冻结样本与本地模拟 LLM HTTP 服务，无需外网或密钥。实际股票研究、文档导入、任务/会话恢复、配置与边界见[三层架构使用说明](docs/three_layer_research.md)，验收结论见[本次实施验收](docs/three_layer_acceptance.md)。

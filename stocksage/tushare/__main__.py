@@ -3,14 +3,14 @@ import argparse
 import json
 from pathlib import Path
 
-from . import MarketKnowledgeBase, StockScope, TushareClient, collect_market_data
+from . import MarketKnowledgeBase, StockScope, TushareClient, collect_market_data, import_securities
 
 
 def _parts(value):
     return tuple(p.strip() for p in (value or "").split(",") if p.strip())
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Tushare 市场数据采集与本地知识查询（Token 从环境变量/.env 读取）")
     commands = parser.add_subparsers(dest="command", required=True)
     collect = commands.add_parser("collect", help="按范围采集主数据、行情、股东和公司行动")
@@ -24,6 +24,7 @@ def main():
     collect.add_argument("--start", required=True, help="YYYY-MM-DD 或 YYYYMMDD（含）")
     collect.add_argument("--end", required=True, help="YYYY-MM-DD 或 YYYYMMDD（含）")
     collect.add_argument("--resume", action="store_true", help="复用相同请求的原始缓存，不刷新响应")
+    collect.add_argument("--daily-only", action="store_true", help="仅按指定代码采未复权日线；不请求证券目录等高权限接口")
     collect.add_argument("--min-interval", type=float, default=1.3, help="请求最小间隔秒数，按账号频次调整")
     collect.add_argument("--no-shareholders", action="store_true")
     collect.add_argument("--no-actions", action="store_true")
@@ -36,9 +37,11 @@ def main():
     context.add_argument("--availability", choices=("observed", "disclosed_assumption"), default="observed")
     context.add_argument("--out", type=Path, help="保存 JSON；缺省输出到终端")
     commands.add_parser("verify", help="核对知识库所有原始响应的 SHA256")
+    catalog = commands.add_parser("import-securities", help="导入有来源说明的本地证券名称清单；不调用 Tushare")
+    catalog.add_argument("manifest", type=Path)
     for command in commands.choices.values():
         command.add_argument("--db", type=Path, default=Path("data/knowledge_base/tushare.sqlite3"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.command == "collect":
             if not any((args.symbols, args.all, args.exchange, args.industry, args.code_start, args.code_end)):
@@ -48,15 +51,22 @@ def main():
             scope = StockScope(symbols=_parts(args.symbols), exchanges=_parts(args.exchange),
                 industries=_parts(args.industry), code_start=args.code_start, code_end=args.code_end,
                 statuses=_parts(args.statuses))
+            if args.daily_only:
+                from .daily import validate_daily_scope
+                if args.all:
+                    raise ValueError("仅日线模式不支持 --all；必须显式指定 --symbols")
+                validate_daily_scope(scope)
             client = TushareClient(cache_dir=args.db.resolve().parent/"tushare_raw", resume=args.resume,
                                    min_interval=args.min_interval)
             report = collect_market_data(scope=scope, start_date=args.start, end_date=args.end,
                 db_path=args.db, client=client, resume=args.resume,
                 include_shareholders=not args.no_shareholders, include_actions=not args.no_actions,
-                include_adjustments=not args.no_adjustments)
+                include_adjustments=not args.no_adjustments, daily_only=args.daily_only)
             print(json.dumps(report, ensure_ascii=False, indent=2))
             if report["status"] != "success":
                 return 2
+        elif args.command == "import-securities":
+            print(json.dumps(import_securities(args.manifest, db_path=args.db), ensure_ascii=False, indent=2))
         elif args.command == "context":
             if not args.db.is_file():
                 raise ValueError("知识库不存在，请先执行 collect")

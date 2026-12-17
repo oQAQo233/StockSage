@@ -19,7 +19,7 @@ def _quarters(start, end):
 def collect_market_data(*, scope: StockScope, start_date: str, end_date: str,
                         db_path="data/knowledge_base/tushare.sqlite3", client=None,
                         resume=False, include_shareholders=True, include_actions=True,
-                        include_adjustments=True, strict=False):
+                        include_adjustments=True, strict=False, daily_only=False):
     """返回含 run_id/status/tasks 的报告；partial 永远不会标记为成功。
 
     client 可注入 TushareClient 或兼容 pages() 的适配器。resume 仅复用原始响应，
@@ -27,6 +27,10 @@ def collect_market_data(*, scope: StockScope, start_date: str, end_date: str,
     """
     if not isinstance(scope, StockScope):
         raise TypeError("scope 须为 StockScope")
+    if daily_only:
+        from .daily import collect_daily_data
+        return collect_daily_data(scope=scope, start_date=start_date, end_date=end_date,
+            db_path=db_path, client=client, resume=resume, strict=strict)
     start, end = day(start_date), day(end_date)
     if start > end:
         raise ValueError("开始日期不能晚于结束日期")
