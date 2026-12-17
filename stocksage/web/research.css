@@ -47,3 +47,40 @@ details{border-top:1px solid var(--edge);margin-top:18px;padding-top:14px}
 summary{cursor:pointer;font-weight:600}
 @media(max-width:1080px){main{grid-template-columns:215px minmax(0,1fr)}#detail{grid-column:2;max-height:none}aside{grid-row:1/3}}
 @media(max-width:740px){main{display:block;padding:10px}aside,article{margin-bottom:12px;padding:14px}#stocks{display:flex;overflow:auto}#stocks button{min-width:158px}header{gap:12px;padding:12px}header b{display:none}header span{font-size:11px}h1{font-size:19px}text{font-size:16px}}
+
+/* Research graph */
+.modes{margin:13px 0;border-bottom:1px solid var(--edge);padding-bottom:10px}
+.modes button,.tools button,.peers button,#inspect button{padding:6px 11px;font-size:13px}
+#expand,.tools button,.peers button,#inspect button{color:#076e68;background:#f0f6f6}
+.tools button{margin:0 2px;padding:4px 10px}
+.tools button:disabled{opacity:.45}
+.tools select{background:white;color:#334e5c;border:1px solid var(--edge);padding:6px;border-radius:7px}
+#canvas{background:radial-gradient(#dce7ea 1px,transparent 1px) 0 0/15px 15px,#f8fbfc;border:1px solid var(--edge);border-radius:10px;margin:10px 0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+#canvas:active{cursor:grabbing}
+#canvas svg{display:block;width:100%}
+#scene text{text-anchor:middle;pointer-events:none}
+#scene [role=button]{cursor:pointer;outline:none}
+.vertex rect{stroke:var(--outline);fill:var(--bg);stroke-width:1.2}
+.vertex text{font:600 15px "Segoe UI","Microsoft YaHei",sans-serif;fill:var(--ink)}
+.vertex .sub{font-size:12px;font-weight:400;opacity:.85}
+.blue{--outline:#82afde;--bg:#e9f3ff;--ink:#1a518d}
+.primary{--outline:#006a60;--bg:#00796b;--ink:white}
+.gray{--outline:#d1dfe5;--bg:white;--ink:#395462}
+.purple{--outline:#b9abea;--bg:#f3f0ff;--ink:#5b4893}
+.gold{--outline:#edbd68;--bg:#fff7df;--ink:#865715}
+.wire rect{fill:white;stroke:#d7e1e5}
+.wire text{fill:#385567;font-size:12px}
+#scene :is(.wire,.vertex):is(:hover,:focus,.chosen) rect{stroke:#019085;stroke-width:2.6}
+.wire:is(:hover,:focus,.chosen) path+path{stroke:#019085;stroke-width:2.5}
+#inspect{font-size:13px;margin-top:12px;border-left:3px solid #36a28f;padding:8px 12px;background:#f6f9fa;overflow-wrap:anywhere}
+#inspect small,.peers small{display:block;margin:5px 0}
+#inspect blockquote{margin:6px 0;border:none;padding:0}
+.peers button{margin:3px}
+main.wide{grid-template-columns:minmax(0,1fr) minmax(300px,25%)}
+main.wide aside{display:none}
+@media(max-width:1080px){main.wide{display:block}main.wide #detail{margin-top:12px}}
+@media(max-width:740px){
+ #canvas{overflow:auto;touch-action:pan-y}
+ #canvas svg{min-width:510px}
+ .tools{gap:5px}
+}

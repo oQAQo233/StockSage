@@ -11,12 +11,13 @@ const stamp = item => item.time.slice(5,16).replace("T"," ");
 const short = date => date.slice(5).replace("-","/");
 let stocks = [], stock, selected, articles, volume = false;
 
-function filter(preferred) {
+function filter(preferred, target) {
   const query = $("search").value.trim().toLowerCase();
   const results = [];
   for (const s of stocks) {
     const matches = (s.name + s.code).toLowerCase().includes(query) ? s.news :
-      s.news.filter(n => [n.title,...n.quotes].join(" ").toLowerCase().includes(query));
+      s.news.filter(n => [n.title,...n.quotes,...n.relations.flatMap(t=>[t.subject,t.predicate,t.object]),
+        ...n.events.map(e=>e.summary)].join(" ").toLowerCase().includes(query));
     if (matches.length || matches === s.news) results.push({s,matches});
   }
   $("count").textContent = results.length + " 家";
@@ -51,13 +52,20 @@ function filter(preferred) {
     button.onclick = () => select(n,true);
     $("news").append(button);
   });
-  select(articles[0]);
+  select(articles.includes(target) ? target : articles[0]);
+}
+
+function follow(company, article) {
+  $("search").value = "";
+  filter(company, article);
+  $("stocks").querySelector('[aria-pressed=true]')?.scrollIntoView({block:"nearest"});
 }
 
 function select(item, reveal=false) {
   selected = item;
   [...$("news").children].forEach((node,i) => pressed(node,articles[i] === item));
   draw();
+  renderNetwork();
   const panel = $("detail");
   panel.hidden = !item;
   if (!item) return;
@@ -76,6 +84,17 @@ function select(item, reveal=false) {
     }
     panel.append(metrics,el("small","相对对齐日前一根日线收盘价的累计变化。仅含已有观测，时间重合不能证明因果。"));
   }
+  const peers = relatedStocks(item);
+  if (peers.length) {
+    const box = el("div","","peers");
+    box.append(el("small","同篇提及 · 切换公司查看该报道"));
+    for (const peer of peers) {
+      const button = el("button",peer.company.name+" ↗");
+      button.onclick = () => follow(peer.company,peer.article);
+      box.append(button);
+    }
+    panel.append(box);
+  }
   const evidence = el("details","");
   evidence.open = true;
   evidence.append(el("summary","原文摘录"));
@@ -93,7 +112,11 @@ function select(item, reveal=false) {
     panel.append(ai);
   }
   panel.scrollTop = 0;
-  if (reveal && matchMedia("(max-width:1080px)").matches) panel.scrollIntoView();
+  if (reveal) {
+    const focus = !$("network").hidden && matchMedia("(max-width:1080px)").matches ? $("network") :
+      matchMedia("(max-width:1080px)").matches ? panel : $("center");
+    focus.scrollIntoView({block:"nearest"});
+  }
 }
 
 function draw() {
@@ -157,6 +180,7 @@ $("line").onclick = () => { volume=false; draw(); };
 $("volume").onclick = () => { volume=true; draw(); };
 fetch("/api/research").then(r=>r.json()).then(data=>{
   stocks = data.stocks;
+  initNetwork();
   $("label").textContent = data.label;
   filter();
 }).catch(error => {

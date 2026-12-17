@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -8,6 +9,37 @@ from stocksage.pipeline import run_pipeline
 
 
 class WorkbenchTests(unittest.TestCase):
+    def test_shared_article_preserves_per_stock_relations_and_cutoff(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "batches").mkdir()
+            db = root / "graph.db"
+            conn = sqlite3.connect(db)
+            conn.execute("CREATE TABLE ss_entity_links(run_id, processed_at, payload)")
+            cutoff = "2026-11-30T00:00:00+00:00"
+            companies = [dict(ts_code=c, name=c, news=1) for c in "AB"]
+            (root / "summary.json").write_text(json.dumps(dict(as_of=cutoff, companies=companies)))
+            for code in "AB":
+                article = dict(news_id=code, article_ids=["shared"], title="Shared", source="test",
+                               url=None, evidence=[], accepted_events=[])
+                window = dict(news_id=code, published_local=cutoff, anchor_date=None,
+                              post_close_change_pct={}, observations=[])
+                batch = dict(as_of=cutoff, ts_code=code, news=[article], windows=[window],
+                             linking_run=dict(run_id="current"))
+                (root / "batches" / f"{code}.json").write_text(json.dumps(batch))
+                for run, date, status in [("current", cutoff, "matched"), ("other", cutoff, "matched"),
+                                          ("current", cutoff, "ambiguous"),
+                                          ("current", "2026-12-01T00:00:00+00:00", "matched")]:
+                    payload = dict(article_id="shared", status=status, ts_codes=[code],
+                                   triples=[dict(subject=code, predicate="owns", object="X")])
+                    conn.execute("INSERT INTO ss_entity_links VALUES (?,?,?)", (run, date, json.dumps(payload)))
+            conn.commit()
+            conn.close()
+            a, b = [s["news"][0] for s in load_batches(root, db)["stocks"]]
+            self.assertEqual(a["ids"], b["ids"])
+            self.assertEqual([r["subject"] for r in a["relations"]], ["A"])
+            self.assertEqual([r["subject"] for r in b["relations"]], ["B"])
+
     def test_demo(self):
         with TemporaryDirectory() as folder:
             data = from_dashboard(run_pipeline(output_dir=Path(folder)))

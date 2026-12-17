@@ -10,6 +10,7 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/research": ("research.html", "text/html; charset=utf-8"),
           "/research.css": ("research.css", "text/css; charset=utf-8"),
           "/research.js": ("research.js", "text/javascript; charset=utf-8"),
+          "/relations.js": ("relations.js", "text/javascript; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8")}
 
@@ -41,7 +42,7 @@ def make_handler(report, workbench=None):
                 return self.send(200, workbench if workbench is not None else from_dashboard(report))
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
-                if asset not in {"/research", "/research.css", "/research.js"}:
+                if asset not in {"/research", "/research.css", "/research.js", "/relations.js"}:
                     return self.send(404, dict(error="资源不存在"))
                 filename, mime = ASSETS[asset]
                 return self.send(200, (WEB / filename).read_bytes(), mime)

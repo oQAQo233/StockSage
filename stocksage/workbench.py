@@ -1,11 +1,35 @@
 """Compact, read-only projections for the research workbench."""
 import json
+import sqlite3
+from collections import defaultdict
+from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 
 
-def load_batches(folder: Path):
+def read_links(database, cutoff):
+    links = defaultdict(list)
+    if database is None:
+        return links
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        for run, timestamp, payload in db.execute(
+                "SELECT run_id, processed_at, payload FROM ss_entity_links "
+                "WHERE json_extract(payload, '$.status') = 'matched'"):
+            if datetime.fromisoformat(timestamp) > datetime.fromisoformat(cutoff):
+                continue
+            row = json.loads(payload)
+            for code in row["ts_codes"]:
+                for t in row["triples"]:
+                    links[run, code, row["article_id"]].append(dict(
+                        subject=t["subject"], predicate=t["predicate"], object=t["object"],
+                        quote=(row.get("evidence") or {}).get("quote", "")))
+    return links
+
+
+def load_batches(folder: Path, database=None):
     summary = json.loads((folder / "summary.json").read_text(encoding="utf8"))
     stocks = {}
+    links = read_links(database, summary["as_of"])
     for company in summary["companies"]:
         code = company["ts_code"]
         stocks[code] = dict(code=code, name=company["name"], bars={}, news=[])
@@ -25,7 +49,17 @@ def load_batches(folder: Path):
                 bar = [date, obs["close"], obs["volume_shares"]]
                 if stock["bars"].setdefault(date, bar) != bar:
                     raise ValueError(f"行情冲突 {stock['code']} {date}")
+            ids = article.get("article_ids", [])
+            run = batch.get("linking_run", {}).get("run_id")
+            relations = [t for aid in ids for t in links[run, stock["code"], aid]]
+            events = []
+            for event in article["accepted_events"]:
+                events.append(dict(kind=event["event_type"], summary=event["summary"],
+                    participants=[dict(name=p["name"], role=p["role"],
+                                       quote=event["evidence"][p["evidence_index"]]["quote"])
+                                  for p in event["participants"]]))
             stock["news"].append(dict(
+                ids=ids, relations=relations, events=events,
                 title=article["title"], source=article["source"], url=article["url"],
                 time=w["published_local"], anchor=w["anchor_date"], changes=w["post_close_change_pct"],
                 reviewed=bool(article["accepted_events"]), explanation=explanations.get(key),
@@ -45,7 +79,8 @@ def from_dashboard(report):
         bars = [[p["date"], p["close"], p["volume"]] for p in data["prices"]]
         news = []
         for item in reversed(data["news"]):
-            news.append(dict(title=item["title"], source=item["source"], url=item.get("url"),
+            news.append(dict(ids=[item["id"]], relations=item.get("triples", []), events=[],
+                             title=item["title"], source=item["source"], url=item.get("url"),
                              time=item["published_at"], anchor=item["effective_date"],
                              quotes=[item["body"]] if item.get("body") else []))
         stocks.append(dict(code=code, name=data["stock"]["company"], bars=bars, news=news))
@@ -59,5 +94,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="浏览多公司历史研究报告")
     parser.add_argument("folder", type=Path)
     parser.add_argument("--port", type=int, default=8768)
+    parser.add_argument("--database", type=Path, help="只读加载报告关联任务的图谱关系")
     args = parser.parse_args()
-    serve(None, port=args.port, workbench=load_batches(args.folder))
+    serve(None, port=args.port, workbench=load_batches(args.folder, args.database))

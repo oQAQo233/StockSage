@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StockSage · 个股研究</title>
 <link rel="stylesheet" href="/research.css">
+<script defer src="/relations.js"></script>
 <script defer src="/research.js"></script>
 <header>
   <strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#67e1bf"/><path d="M5 20L12 12L17 17L25 8M18 8H25V15" fill="none" stroke="#102e36" stroke-width="2.5"/></svg>StockSage</strong>
@@ -17,9 +18,24 @@
   <section id="center" hidden>
     <article>
       <div class="row"><h1 id="company"></h1><small id="range"></small></div>
+      <div class="row modes">
+        <div><button id="showGraph">知识图谱</button><button id="showChart">行情走势</button></div>
+        <button id="expand">展开画布</button>
+      </div>
+      <div id="network">
+        <div class="row tools">
+          <select id="kind" aria-label="关系类别"></select>
+          <div><button id="minus" aria-label="缩小">−</button><button id="fit">复位</button><button id="plus" aria-label="放大">＋</button></div>
+        </div>
+        <div id="canvas"></div>
+        <div class="row tools"><small id="hint"></small><div id="pages"></div></div>
+        <div id="inspect" aria-live="polite"></div>
+      </div>
+      <div id="market" hidden>
       <div class="row"><div id="price"></div><div id="switch"><button id="line">走势</button><button id="volume">成交量</button></div></div>
       <div id="chart"></div>
       <div class="row note"><span>● 新闻对齐日 · 点击圆点查看报道</span><span id="hover"></span></div>
+      </div>
     </article>
     <article><h2 id="heading"></h2><div id="news"></div></article>
   </section>
