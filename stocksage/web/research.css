@@ -86,3 +86,4 @@ main.wide aside{display:none}
 }
 header a{color:#adf0de;text-decoration:none;white-space:nowrap}
 #locate{font-size:13px;text-decoration:none;margin-right:8px}
+@media(max-width:740px){header{gap:12px}header strong{font-size:16px}header a{font-size:13px}}

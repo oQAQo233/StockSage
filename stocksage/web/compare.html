@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockSage · 公司对比</title>
+<link rel="stylesheet" href="/research.css">
+<link rel="stylesheet" href="/compare.css">
+<script defer src="/compare.js"></script>
+<header>
+<strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#67e1bf"/><path d="M5 20L12 12L17 17L25 8M18 8H25V15" fill="none" stroke="#102e36" stroke-width="2.5"/></svg>StockSage</strong>
+<a href="/research" id="stockLink">个股研究</a><a href="/global">全局图谱</a><b>公司对比</b><span id="label">读取快照中…</span>
+</header>
+<main>
+  <aside>
+    <div class="row"><h2>选择公司</h2><button id="clear">清空</button></div>
+    <input type="search" id="query" placeholder="公司名称或代码" aria-label="搜索公司">
+    <div id="choices"></div>
+  </aside>
+  <section>
+    <article>
+      <div class="row"><h1>同期行情</h1><small id="count"></small></div>
+      <div id="chips"></div>
+      <div class="row">
+        <div id="mode"><button id="pct">累计涨跌</button><button id="close">收盘价</button></div>
+        <div id="range"><select id="start" aria-label="行情起点"></select> — <select id="end" aria-label="行情终点"></select></div>
+      </div>
+      <div id="plot"></div>
+      <div id="readout" aria-live="polite"></div>
+      <small id="note"></small>
+    </article>
+    <article>
+      <div class="row"><h2>共同关联</h2><select id="scope" aria-label="覆盖公司"><option value="any">至少两家公司</option><option value="all">全部所选公司</option></select></div>
+      <small>按当前快照中的直接关联统计，独立于行情区间。共同提及不能证明业务关系。</small>
+      <div id="hits"></div>
+    </article>
+  </section>
+  <article id="evidence"></article>
+</main>
+</html>

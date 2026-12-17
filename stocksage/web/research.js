@@ -65,6 +65,14 @@ function select(item, reveal=false) {
   selected = item;
   const params = new URLSearchParams({code:stock.code, aid:item?.ids?.[0] || ""});
   $("locate").href = "/global?" + params;
+  const peersHere=item?relatedStocks(item).map(p=>p.company.code):[];
+  const codes=[stock.code,...peersHere].slice(0,6);
+  $("compare").href="/compare?"+new URLSearchParams({codes:codes.join(","),aid:item?.ids?.[0]||""});
+  if(new URLSearchParams(location.search).has("compare")){
+    params.set("compare","1");
+    $("compare").href="/compare";
+    $("compare").textContent="返回对比";
+  }
   history.replaceState(null,"","/research?" + params);
   [...$("news").children].forEach((node,i) => pressed(node,articles[i] === item));
   draw();

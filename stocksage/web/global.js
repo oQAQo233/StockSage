@@ -237,6 +237,8 @@ function draw(){
 
 function details(){
   const box=$("info"), panel=$("panel");
+  $("compare").textContent="公司对比";
+  $("compare").href="/compare";
   box.replaceChildren();
   panel.hidden=true;
   if(state.path){
@@ -260,6 +262,12 @@ function details(){
     e.evidence.forEach((r,i)=>refs.set(i,r));
   }else{
     const rows=neighbours(n.id);
+    const companies=new Set([n.id,...rows.map(r=>other(r,n.id))].filter(id=>id.startsWith("stock:")));
+    if(companies.size){
+      $("compare").href="/compare?"+new URLSearchParams({
+        codes:[...companies].slice(0,6).map(id=>id.slice(6)).join(","),focus:n.id});
+      make(box,"a",companies.size>1?"对比关联公司 ↗":"加入公司对比 ↗").href=$("compare").href;
+    }
     make(box,"small",kinds[n.kind]+" · "+rows.length+" 条关联");
     make(box,"h3",n.name);
     if(n.kind==="entity") make(box,"small","仅在此报道内归并同名实体。");
@@ -433,6 +441,15 @@ fetch("/api/graph/global").then(r=>r.json()).then(data=>{
   refresh(!restored);
   const params=new URLSearchParams(location.search);
   const code=params.get("code"),aid=params.get("aid");
+  const focus=params.get("focus");
+  if(nodes.has(focus)){
+    locate(focus);
+    if(params.has("compare")){
+      $("compare").href="/compare";
+      $("compare").textContent="返回对比";
+    }
+    history.replaceState(null,"","/global");
+  }
   if(nodes.has("stock:"+code)){
     state.aid=aid;
     $("back").href=research(code,aid);
@@ -481,6 +498,10 @@ function openPaths(start){
 function pathPanel(box){
   const q=state.path;
   make(box,"h2","公司关联路径");
+  if(q.from&&q.to&&q.from!==q.to){
+    $("compare").href="/compare?"+new URLSearchParams({codes:[q.from.slice(6),q.to.slice(6)].join(",")});
+    make(box,"a","对比这两家公司的行情 ↗").href=$("compare").href;
+  }
   const companies=[...nodes.values()].filter(n=>n.kind==="stock")
     .sort((a,b)=>a.name.localeCompare(b.name,"zh"));
   const form=make(box,"div","","path-form");

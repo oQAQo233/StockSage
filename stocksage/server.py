@@ -7,6 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 
 WEB = Path(__file__).parent / "web"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/compare": ("compare.html", "text/html; charset=utf-8"),
+          "/compare.js": ("compare.js", "text/javascript; charset=utf-8"),
+          "/compare.css": ("compare.css", "text/css; charset=utf-8"),
           "/global": ("global.html", "text/html; charset=utf-8"),
           "/global.css": ("global.css", "text/css; charset=utf-8"),
           "/global.js": ("global.js", "text/javascript; charset=utf-8"),
@@ -49,7 +52,8 @@ def make_handler(report, workbench=None):
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
                 if asset not in {"/research", "/research.css", "/research.js", "/relations.js",
-                                 "/global", "/global.css", "/global.js", "/paths.js"}:
+                                 "/global", "/global.css", "/global.js", "/paths.js",
+                                 "/compare", "/compare.js", "/compare.css"}:
                     return self.send(404, dict(error="资源不存在"))
                 filename, mime = ASSETS[asset]
                 return self.send(200, (WEB / filename).read_bytes(), mime)

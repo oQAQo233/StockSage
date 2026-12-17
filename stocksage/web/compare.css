@@ -1,0 +1,47 @@
+main{grid-template-columns:220px minmax(0,1fr) minmax(285px,26%)}
+aside{position:sticky;top:10px}
+h2{margin:0}
+input{margin-top:10px}
+select{max-width:100%;padding:6px;background:white;color:#314c5c;border:1px solid #d7e3e9;border-radius:7px}
+button{padding:6px 9px;font-size:13px}
+a{text-decoration:none}
+#choices{max-height:calc(100dvh - 220px);overflow:auto;scrollbar-width:thin}
+#choices button,#hits button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-top:3px}
+#choices button:disabled{opacity:.5;cursor:default}
+#choices small{display:block}
+#choices b{color:#008571}
+#hits small{flex-shrink:0}
+#hits h3{font-size:14px;margin:16px 0 6px}
+#chips,#readout{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#chips button{border:1px solid #dce8ec;border-radius:20px}
+#mode{background:#f0f5f7;border-radius:9px;padding:3px}
+#mode button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #0001}
+#plot{margin-top:12px;overflow:auto}
+#plot svg{display:block;width:100%;min-width:435px}
+#plot text{font-size:14px}
+#plot line{pointer-events:none}
+#plot rect{cursor:crosshair}
+#readout>div{flex:1;min-width:122px;background:#f6f9fa;padding:10px;border-radius:9px}
+#readout b{display:block;font-size:18px}
+#readout>span{width:100%}
+#readout small{display:block}
+#evidence{position:sticky;top:10px;max-height:calc(100dvh - 105px);overflow:auto;overflow-wrap:anywhere}
+#evidence h3{font-size:16px}
+#evidence section{padding:12px 0;border-top:1px solid #e2ebef;margin-top:12px}
+#evidence a{display:block;margin:6px 0;font-size:13px}
+#evidence blockquote{margin:8px 0}
+#evidence>a{border-radius:8px;background:#e4f6f1;padding:9px;text-align:center}
+#evidence button{color:#00796b;background:#eef8f6}
+i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.c0{background:#007e71}.c1{background:#3b66d4}.c2{background:#c4671c}.c3{background:#9250bb}.c4{background:#be406a}.c5{background:#537522}
+@media(max-width:1120px){
+ main{grid-template-columns:185px minmax(0,1fr)}
+ aside{grid-row:1/3}
+ #evidence{grid-column:2;max-height:none;position:static}
+}
+@media(max-width:740px){
+ header{gap:10px}header strong{font-size:16px}header span{display:none}header b{display:block;white-space:nowrap}
+ main{display:block}aside{position:static}
+ #choices{max-height:138px;display:grid;grid-template-columns:1fr 1fr}
+ #choices button{margin:0}
+}
