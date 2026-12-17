@@ -52,3 +52,14 @@ h2{margin:0 0 9px}
  #top,#bottom{left:8px;right:8px;max-width:none}#top{top:9px}#top input{flex:1;min-width:0}
  button{padding:7px}#legend,#status{font-size:11px}#bottom{bottom:7px}#status{padding:5px}
 }
+.path-form label{display:flex;gap:10px;align-items:center;margin:9px 0}
+.path-form select{flex:1;min-width:0;background:#0a202c;color:#dcf1f8;border:1px solid #395462;border-radius:8px;padding:8px}
+.path-form input{width:auto;margin:0;accent-color:#65d9ba}
+.path-step{padding:11px 0;border-top:1px solid #31505d}
+.path-step summary{cursor:pointer;color:#98f1d7}
+.path-step summary div{margin:5px 0}
+#info button[aria-pressed=true]{background:#18463f;color:#77efd0}
+@media(max-width:520px){
+ #top{gap:2px}#top button{padding:6px;font-size:12px}
+ #top input{padding:6px}
+}

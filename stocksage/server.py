@@ -10,6 +10,7 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/global": ("global.html", "text/html; charset=utf-8"),
           "/global.css": ("global.css", "text/css; charset=utf-8"),
           "/global.js": ("global.js", "text/javascript; charset=utf-8"),
+          "/paths.js": ("paths.js", "text/javascript; charset=utf-8"),
           "/research": ("research.html", "text/html; charset=utf-8"),
           "/research.css": ("research.css", "text/css; charset=utf-8"),
           "/research.js": ("research.js", "text/javascript; charset=utf-8"),
@@ -48,7 +49,7 @@ def make_handler(report, workbench=None):
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
                 if asset not in {"/research", "/research.css", "/research.js", "/relations.js",
-                                 "/global", "/global.css", "/global.js"}:
+                                 "/global", "/global.css", "/global.js", "/paths.js"}:
                     return self.send(404, dict(error="资源不存在"))
                 filename, mime = ASSETS[asset]
                 return self.send(200, (WEB / filename).read_bytes(), mime)

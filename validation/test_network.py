@@ -25,7 +25,7 @@ class NetworkTests(unittest.TestCase):
             worker.start()
             try:
                 base = f"http://127.0.0.1:{server.server_port}"
-                for path in ("/global", "/global.css", "/global.js", "/research?code=A&aid=1"):
+                for path in ("/global", "/global.css", "/global.js", "/paths.js", "/research?code=A&aid=1"):
                     with urlopen(base + path, timeout=4) as response:
                         self.assertEqual(response.status, 200)
                 with urlopen(base + "/api/graph/global", timeout=4) as response:

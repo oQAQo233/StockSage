@@ -93,7 +93,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="浏览多公司历史研究报告")
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--port", type=int, default=8768)
+    parser.add_argument("--port", type=int, default=8772)
     parser.add_argument("--database", type=Path, help="只读加载报告关联任务的图谱关系")
     args = parser.parse_args()
     serve(None, port=args.port, workbench=load_batches(args.folder, args.database))

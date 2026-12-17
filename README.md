@@ -171,10 +171,10 @@ python run.py --data-dir data/real_sample --news-source snapshot --news-snapshot
 
 运行原有演示后，从侧栏进入“打开研究工作台”，或访问 http://127.0.0.1:8765/research 。此模式使用当前演示报告中的行情和新闻。
 
-如已有多公司历史报告（本机 output 目录，未随 Git 分发），可单独运行以下命令后访问 http://127.0.0.1:8770/ 。
+如已有多公司历史报告（本机 output 目录，未随 Git 分发），可单独运行以下命令后访问 http://127.0.0.1:8772/ 。
 
 ```powershell
-.venv/Scripts/python.exe -m stocksage.workbench output/multi_stock_analysis_20261130 --port 8770
+.venv/Scripts/python.exe -m stocksage.workbench output/multi_stock_analysis_20261130 --port 8772
 ```
 
 历史模式读取 summary.json 和 batches/*.json，仅展示事件窗口内保存的日线和报告中的模型解读。搜索匹配公司名、代码、新闻标题及摘录。点击图中圆点可轮换同一对齐日的报道。页面不请求实时行情或调用模型。
@@ -184,10 +184,10 @@ python run.py --data-dir data/real_sample --news-source snapshot --news-snapshot
 工作台默认打开知识图谱。用以下命令在本机同时加载多公司报告和可选的 SQLite 实体关联库。升级前端后请重启原有进程以加载新增路由。
 
 ```powershell
-.venv/Scripts/python.exe -m stocksage.workbench output/multi_stock_analysis_20261130 --database data/knowledge_base/tushare.sqlite3 --port 8771
+.venv/Scripts/python.exe -m stocksage.workbench output/multi_stock_analysis_20261130 --database data/knowledge_base/tushare.sqlite3 --port 8772
 ```
 
-- 打开 http://127.0.0.1:8771/ 。选中公司后，图中央为当前报道，上下显示最多四篇邻近报道。时间线可选择其余报道。
+- 打开 http://127.0.0.1:8772/ 。选中公司后，图中央为当前报道，上下显示最多四篇邻近报道。时间线可选择其余报道。
 - 点击左侧股票节点切换行情，点击日线圆点切换新闻，返回图谱保留选中项。点击右侧同篇股票会清除搜索、切换公司并保留相同原文。报道按共享原文 ID 关联，不按标题猜测。
 - 点击连线查看依据。抽取关系仅限报告对应任务、截止时间内匹配的股票与原文。摘录是实体匹配上下文，未必支持完整关系。模型审核事件也未经独立核实。
 - 可按类别筛选、翻页、展开、拖动画布、用按钮或 Ctrl + 滚轮缩放。未提供数据库时仍可查看同篇股票、事件参与方和来源。
@@ -204,3 +204,9 @@ python run.py --data-dir data/real_sample --news-source snapshot --news-snapshot
 - 搜索证券代码或节点名称，单击查看详情，双击展开一层邻居。可拖动节点或空白画布，滚轮缩放。点连线查看方向、报道和证据。关系只表示报道中的主张，实体匹配上下文可能不能验证整条关系。
 - 从详情选择具体报道进入个股。“全局定位”定位当前报道，“全局图谱”恢复此标签页中相同快照的布局、视野、筛选和展开状态。“全局概览”重置探索状态。
 - /api/graph/global 一次返回当前工作台的节点、关系和证据，浏览器按需展示邻居。股票按代码、新闻按首个原文 ID、已审核事件按事件 ID 关联。其他实体按报道和名称归并，未跨报道推断同名身份。此视图覆盖已加载快照，不包含未纳入报告的证券目录和新闻库。
+
+### 公司关联路径
+
+历史工作台默认端口为 8772。以上启动示例任选一条，个股、全局图谱与路径查询共用同一进程。更新服务时先在原终端按 Ctrl+C 停止，再使用相同端口启动。
+
+打开全局图谱的“关联路径”，或在股票详情中点击“以此公司为起点”。选择两家公司、1 至 5 跳的上限，结果随选择自动更新。默认优先选取两跳可达的示例公司。查询使用当前日期及类型筛选范围内的完整网络，沿关系双向搜索，排除发布来源和重复节点，按跳数展示前五条。逐跳展开可核对原始方向、摘录与个股报道。可勾选“排除新闻提及关系”移除所有提及边。路径仅描述数据中的连接，不代表企业间存在已验证的业务联系。

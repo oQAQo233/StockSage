@@ -5,6 +5,7 @@ const colors = {stock:"#71b6ff",news:"#5bdfbd",entity:"#bca6ff",event:"#ffc16c",
 const groups = {mention:"报道提及",claim:"抽取关系",event:"模型审核事件",source:"发布来源"};
 const nodes = new Map();
 let edges, visible, links, state, key, active, drag, skipClick=false;
+let routes=[], route;
 const map=$("map"), world=$("world");
 const make=(parent,tag,text,cls)=>{
   const node=document.createElement(tag);
@@ -72,11 +73,14 @@ function neighbours(id){return active.filter(e=>e.a===id||e.b===id);}
 function other(e,id){return e.a===id?e.b:e.a;}
 function refresh(center=false){
   active=filtered();
+  const query=state.path;
+  routes=query ? companyPaths(active,query.from,query.to,query.depth,query.exclude) : [];
+  route=routes[query?.index]||routes[0];
   const ids=endpoints(active);
   const extra=new Set(state.extra);
   const overview=!state.full&&state.relations.includes("mention")&&state.types.includes("stock")&&state.types.includes("news");
   visible=[...nodes.values()].filter(n=>ids.has(n.id)&&
-    (!overview||["stock","news"].includes(n.kind)||extra.has(n.id)));
+    (!overview||["stock","news"].includes(n.kind)||extra.has(n.id)||route?.ids.includes(n.id)));
   const shown=new Set(visible.map(n=>n.id));
   links=active.filter(e=>shown.has(e.a)&&shown.has(e.b));
   if(!shown.has(state.selected)) state.selected=null;
@@ -95,7 +99,8 @@ function refresh(center=false){
   }
   layout();
   details();
-  if(center) fit();
+  if(center&&route) focusOn(route.ids);
+  else if(center) fit();
   else draw();
 }
 
@@ -178,7 +183,7 @@ function draw(){
   transform();
   const pos=state.pos, sel=state.selected;
   const selectedEdge=links.find(e=>e.idx===state.edge);
-  const near=selectedEdge?endpoints([selectedEdge]):endpoints(neighbours(sel));
+  const near=route?new Set(route.ids):selectedEdge?endpoints([selectedEdge]):endpoints(neighbours(sel));
   const pairs=new Map();
   for(const e of links){
     const pair=JSON.stringify([e.a,e.b].sort());
@@ -187,9 +192,9 @@ function draw(){
   }
   for(const list of pairs.values()) list.forEach((e,i)=>{
     const a=pos[e.a], b=pos[e.b];
-    const highlight=selectedEdge?e===selectedEdge:sel===e.a||sel===e.b;
+    const highlight=route?route.steps.includes(e):selectedEdge?e===selectedEdge:sel===e.a||sel===e.b;
     const g=control(nodes.get(e.a).name+" · "+e.label+" · "+nodes.get(e.b).name,()=>pickEdge(e));
-    if((sel||selectedEdge)&&!highlight) g.classList.add("muted");
+    if((route||sel||selectedEdge)&&!highlight) g.classList.add("muted");
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;
     const offset=(i-(list.length-1)/2)*40*(e.a<e.b?1:-1);
     const x=(a.x+b.x)/2-dy/d*offset,y=(a.y+b.y)/2+dx/d*offset;
@@ -213,11 +218,11 @@ function draw(){
     };
     g.dataset.id=n.id;
     g.setAttribute("transform","translate("+p.x+" "+p.y+")");
-    if((sel||selectedEdge)&&!chosen&&!near.has(n.id)) g.classList.add("muted");
+    if((route||sel||selectedEdge)&&!chosen&&!near.has(n.id)) g.classList.add("muted");
     const r=n.kind==="stock"?14:n.kind==="event"?12:9;
     svg(g,"circle",{r:r+5,fill:colors[n.kind],opacity:chosen ? .38 : .12});
     svg(g,"circle",{r,fill:colors[n.kind],stroke:chosen?"white":"#0c2735","stroke-width":chosen?3:1.5});
-    if(chosen||near.has(n.id)||(!sel&&!selectedEdge&&(state.z>1.1||n.kind==="stock"||n.kind==="event"))){
+    if(chosen||near.has(n.id)||(!route&&!sel&&!selectedEdge&&(state.z>1.1||n.kind==="stock"||n.kind==="event"))){
       const name=n.name.length>9?n.name.slice(0,8)+"…":n.name;
       const size=Math.max(.72,Math.min(3,1/state.z));
       const x=p.x*state.z, y=p.y*state.z+r*state.z+14, w=name.length*6*size*state.z;
@@ -234,6 +239,12 @@ function details(){
   const box=$("info"), panel=$("panel");
   box.replaceChildren();
   panel.hidden=true;
+  if(state.path){
+    panel.hidden=false;
+    panel.scrollTop=0;
+    pathPanel(box);
+    return;
+  }
   const e=links.find(r=>r.idx===state.edge);
   const n=nodes.get(state.selected);
   if(!e&&!n) return;
@@ -258,6 +269,7 @@ function details(){
       const code=n.id.slice(6);
       const ref=rows.flatMap(r=>r.evidence).find(r=>r.code===code&&r.aid===state.aid);
       make(box,"a","进入个股研究 · "+code+" ↗").href=research(code,ref?.aid);
+      button(box,"以此公司为起点",()=>openPaths(n.id));
     }
     for(const r of rows) for(const ref of r.evidence) refs.set(ref.code+"/"+ref.aid,ref);
     if(n.kind==="news"){
@@ -296,12 +308,14 @@ function focusOn(ids){
   draw();
 }
 function pick(id){
+  leavePaths();
   state.selected=id;state.edge=null;
   $("options").hidden=true;
   details();
   focusOn([id]);
 }
 function pickEdge(e){
+  leavePaths();
   $("options").hidden=true;
   state.edge=e.idx;state.selected=null;
   state.aid=e.evidence[0].aid;
@@ -310,6 +324,7 @@ function pickEdge(e){
   focusOn([e.a,e.b]);
 }
 function expand(id){
+  leavePaths();
   const ids=[id,...neighbours(id).map(r=>other(r,id))];
   state.edge=null;state.selected=id;
   reveal(ids);
@@ -342,6 +357,7 @@ function search(){
   }
 }
 function bind(){
+  $("paths").onclick=()=>openPaths();
   $("find").oninput=search;
   $("find").onfocus=search;
   $("find").onkeydown=e=>{
@@ -370,7 +386,7 @@ function bind(){
   $("more").onclick=()=>zoom(1.3);
   $("less").onclick=()=>zoom(1/1.3);
   $("fit").onclick=fit;
-  $("close").onclick=()=>{state.selected=state.edge=null;details();draw();};
+  $("close").onclick=()=>{leavePaths();state.selected=state.edge=null;refresh();};
   map.onwheel=e=>{
     e.preventDefault();
     const rect=map.getBoundingClientRect();
@@ -438,3 +454,85 @@ fetch("/api/graph/global").then(r=>r.json()).then(data=>{
   $("status").textContent="图谱加载失败，请确认服务版本并刷新";
   console.error(error);
 });
+
+function leavePaths(){
+  if(!state.path) return;
+  state.lastPath=state.path;
+  state.path=null;
+  route=null;
+  routes=[];
+  reveal(visible.map(n=>n.id));
+}
+
+function openPaths(start){
+  const stocks=[...nodes.values()].filter(n=>n.kind==="stock");
+  const last=state.path||state.lastPath;
+  const from=start||(nodes.get(state.selected)?.kind==="stock"?state.selected:last?.from)||stocks[0]?.id;
+  // Prefer an example that is reachable within two steps in this snapshot.
+  const via=new Set(neighbours(from).map(e=>other(e,from)));
+  const suggested=stocks.find(n=>n.id!==from&&neighbours(n.id).some(e=>via.has(other(e,n.id))));
+  const to=last?.to&&last.to!==from?last.to:suggested?.id||stocks.find(n=>n.id!==from)?.id;
+  state.path={from,to,depth:last?.depth||4,exclude:last?.exclude||false,index:0};
+  state.selected=state.edge=null;
+  $("options").hidden=$("results").hidden=true;
+  refresh(true);
+}
+
+function pathPanel(box){
+  const q=state.path;
+  make(box,"h2","公司关联路径");
+  const companies=[...nodes.values()].filter(n=>n.kind==="stock")
+    .sort((a,b)=>a.name.localeCompare(b.name,"zh"));
+  const form=make(box,"div","","path-form");
+  const choices=companies.map(n=>[n.id,n.name+" · "+n.id.slice(6)]);
+  function field(name,title,items){
+    const label=make(form,"label",title);
+    const select=make(label,"select");
+    select.setAttribute("aria-label",title);
+    for(const [id,text] of items) select.add(new Option(text,id));
+    select.value=q[name];
+    select.onchange=()=>{
+      q[name]=name==="depth"?Number(select.value):select.value;
+      q.index=0;
+      refresh(true);
+    };
+  }
+  field("from","起点",choices);
+  field("to","终点",choices);
+  field("depth","上限",[1,2,3,4,5].map(n=>[n,n+" 跳"]));
+  const label=make(form,"label");
+  const check=make(label,"input");
+  check.type="checkbox";check.checked=q.exclude;
+  label.append("排除新闻提及关系");
+  check.onchange=()=>{q.exclude=check.checked;q.index=0;refresh(true);};
+  make(box,"small","沿当前筛选内的关系双向查找，排除发布来源。箭头保留原始关系方向。");
+  if(!route){
+    make(box,"h3",q.from===q.to?"请选两家不同公司":"当前筛选和跳数内未找到路径");
+    make(box,"small","未找到路径仅表示当前报告没有符合条件的记录。");
+    return;
+  }
+  make(box,"hr");
+  make(box,"small",routes.length>5?"按跳数展示前 5 条路径":"找到 "+routes.length+" 条路径");
+  routes.slice(0,5).forEach((result,i)=>{
+    const shared=result.steps.length===2&&result.steps.every(e=>e.kind==="mention");
+    const text=shared?"同篇提及":result.steps.some(e=>e.kind==="mention")?"含新闻提及":"事件或抽取关系";
+    const b=button(box,(i+1)+". "+result.steps.length+" 跳 · "+text,()=>{
+      q.index=i;refresh(true);
+    });
+    b.setAttribute("aria-pressed",String(result===route));
+  });
+  make(box,"small","共同提及不能证明业务关系。机器抽取与模型审核均需核实。");
+  route.steps.forEach((e,i)=>{
+    const step=make(box,"details","","path-step");
+    const arrow=e.a===route.ids[i]?" → ":" ← ";
+    const summary=make(step,"summary");
+    make(summary,"small","第 "+(i+1)+" 跳 · "+groups[e.kind]+" · 查看依据");
+    make(summary,"div",nodes.get(route.ids[i]).name+arrow+e.label+arrow+nodes.get(route.ids[i+1]).name);
+    for(const ref of e.evidence){
+      make(step,"small",ref.time.slice(0,10)+" · "+ref.source);
+      make(step,"div",ref.title);
+      if(ref.quote) make(step,"blockquote",ref.quote);
+      make(step,"a",nodes.get("stock:"+ref.code).name+" · 查看报道 ↗").href=research(ref.code,ref.aid);
+    }
+  });
+}
