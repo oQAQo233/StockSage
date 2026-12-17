@@ -1,0 +1,20 @@
+{
+  "sources": {
+    "database": {
+      "name": "本地知识库",
+      "kind": "sqlite",
+      "path": "../data/knowledge_base/tushare.sqlite3"
+    },
+    "archive": {
+      "name": "历史报告",
+      "kind": "batches",
+      "path": "../output/multi_stock_analysis_20261130",
+      "database": "../data/knowledge_base/tushare.sqlite3"
+    },
+    "example": {
+      "name": "虚构示例",
+      "kind": "json",
+      "path": "example_market.json"
+    }
+  }
+}

@@ -70,6 +70,7 @@ function detail(rows){
       add(more,"summary","其余 "+(r.evidence.length-1)+" 条依据");
       r.evidence.slice(1).forEach(e=>evidence(more,e));
     }
+    add(section,"a","事件分析 ↗").href="/events?"+new URLSearchParams({aid:r.aid});
     add(section,"a","进入个股查看该报道 ↗").href="/research?"+new URLSearchParams({code:selected,aid:r.aid});
     add(section,"a","在图谱中定位新闻 ↗").href="/global?"+new URLSearchParams({code:selected,aid:r.aid});
   }
@@ -123,7 +124,7 @@ function render(){
     if(article)params.set("aid",article);
     $("graph").href="/global?"+params;
     history.replaceState(null,"","/topics?"+params);
-    try{sessionStorage.setItem("stocksage.topics",params.toString());}catch{}
+    try{sessionStorage.setItem("stocksage.topics."+datasetVersion(),params.toString());}catch{}
   }
   function choose(r){
     selected=r.code;article=r.aid;render();
@@ -154,14 +155,14 @@ function render(){
   });
   detail(members.get(selected));update();
 }
-Promise.all(["/api/topics","/api/research"].map(path=>fetch(path).then(r=>r.json()))).then(([data,report])=>{
+Promise.all(["/api/topics","/api/research"].map(path=>datasetFetch(path).then(r=>r.json()))).then(([data,report])=>{
   stocks=new Map(report.stocks.map(s=>[s.code,s]));
   topics=data.topics.sort((a,b)=>count(b.matches)-count(a.matches));
   $("label").textContent=data.label;
   $("coverage").textContent="词表覆盖 "+data.covered+" / "+data.articles+" 篇 · 同篇可属于多个主题";
   let p=new URLSearchParams(location.search);
   if(!p.has("topic")){
-    try{p=new URLSearchParams(sessionStorage.getItem("stocksage.topics")||"");}catch{}
+    try{p=new URLSearchParams(sessionStorage.getItem("stocksage.topics."+datasetVersion())||"");}catch{}
   }
   current=topics.find(t=>t.name===(p.get("topic")||"机器人"));
   selected=p.get("selected");article=p.get("aid");

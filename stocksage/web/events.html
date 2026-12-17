@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StockSage · 事件分析</title>
+<link rel="stylesheet" href="/research.css">
+<link rel="stylesheet" href="/events.css">
+<script defer src="/dataset.js"></script>
+<script defer src="/events.js"></script>
+<header>
+<strong>StockSage</strong><a href="/research">个股研究</a><a href="/global">全局图谱</a><a href="/compare">公司对比</a><a href="/topics">主题探索</a><b>事件分析</b><span id="label"></span>
+</header>
+<main>
+<aside><h2>新闻与事件 <small id="total"></small></h2>
+<input id="query" type="search" placeholder="搜索标题、公司或代码" aria-label="搜索事件">
+<label><input id="only" type="checkbox">仅有事件记录</label>
+<div id="list"></div></aside>
+<section>
+<article id="summary">正在读取当前数据源…</article>
+<article id="market" hidden>
+<div class="row"><h2>事件前后表现</h2><div id="period"></div></div>
+<p>按北京时间对齐发布后首个收盘时点，15:00 起顺延。以对齐日前一根日线收盘价为基准。窗口只计已有观测，缺失值显示为 —。</p>
+<div id="rows"></div>
+<small>量比为首日成交量除以前 5 次均量。日线可能包含报道发布前的波动，时间重合不能证明因果。</small>
+</article>
+<article id="detail" hidden></article>
+</section>
+</main>
+</html>

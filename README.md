@@ -1,5 +1,11 @@
 # StockSage · 新闻与股票多维度数据融合
 
+**[动态工作台与事件分析](docs/workbench_sources.md)** 支持本地知识库、历史报告和自定义 JSON。启动后访问 http://127.0.0.1:8772/events ，在顶部切换数据源或刷新。以下命令使用动态清单，后文显式指定报告目录的旧命令仍为单一静态快照模式。
+
+```powershell
+.venv/Scripts/python.exe -m stocksage.workbench --sources configs/workbench.json --port 8772
+```
+
 本科数据融合课程项目原型：以“新闻＋行情→时间对齐→知识图谱→分析→预测→证据摘要”为主线。
 
 - **[详细项目计划书](docs/项目计划书.md)**：需要收集的信息、各模块任务、融合方法、实验与验收要求；不包含时间安排。

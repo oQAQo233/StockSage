@@ -95,6 +95,9 @@ function select(item, reveal=false) {
     }
     panel.append(metrics,el("small","相对对齐日前一根日线收盘价的累计变化。仅含已有观测，时间重合不能证明因果。"));
   }
+  const eventLink=el("a","分析事件关联与行情 ↗");
+  eventLink.href="/events?"+new URLSearchParams({aid:item.ids[0]});
+  panel.append(eventLink);
   const peers = relatedStocks(item);
   if (peers.length) {
     const box = el("div","","peers");
@@ -189,7 +192,7 @@ function draw() {
 $("search").oninput = () => filter();
 $("line").onclick = () => { volume=false; draw(); };
 $("volume").onclick = () => { volume=true; draw(); };
-fetch("/api/research").then(r=>r.json()).then(data=>{
+datasetFetch("/api/research").then(r=>r.json()).then(data=>{
   stocks = data.stocks;
   initNetwork();
   $("label").textContent = data.label;

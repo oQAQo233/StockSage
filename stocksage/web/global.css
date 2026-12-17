@@ -64,3 +64,4 @@ h2{margin:0 0 9px}
  #top input{padding:6px}
 }
 @media(max-width:740px){header{gap:12px;overflow-x:auto}header span{display:none}}
+@media(max-width:800px){body{display:flex;flex-direction:column;height:100dvh}body header{flex-shrink:0}#workspace{height:auto;flex:1;min-height:0}}

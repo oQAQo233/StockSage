@@ -46,7 +46,7 @@ async function startComparison(){
   const color=["#007e71","#3b66d4","#c4671c","#9250bb","#be406a","#537522"];
   const type={entity:"共同实体",event:"共同事件",stock:"共同关联公司",news:"共同报道"};
   const fetchJSON=async path=>{
-    const response=await fetch(path);
+    const response=await datasetFetch(path);
     if(!response.ok) throw Error(path);
     return response.json();
   };
@@ -68,7 +68,7 @@ async function startComparison(){
       previous.forEach((v,k)=>params.set(k,v));
     }catch{}
   }
-  let codes=[...new Set((params.get("codes")||"600941.SH,601728.SH,600050.SH").split(","))]
+  let codes=[...new Set((params.get("codes")||"").split(","))]
     .filter(c=>catalog.has(c)).slice(0,6);
   if(!codes.length&&!params.has("codes")) codes=data.stocks.slice(0,3).map(s=>s.code);
   let focus=params.get("focus")||"news:"+params.get("aid");

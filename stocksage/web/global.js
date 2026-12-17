@@ -281,6 +281,7 @@ function details(){
     }
     for(const r of rows) for(const ref of r.evidence) refs.set(ref.code+"/"+ref.aid,ref);
     if(n.kind==="news"){
+      make(box,"a","分析事件范围 ↗").href="/events?"+new URLSearchParams({aid:n.id.slice(5)});
       for(const ref of refs.values()){
         make(box,"a","查看 "+nodes.get("stock:"+ref.code).name+" 行情 ↗").href=research(ref.code,ref.aid);
       }
@@ -429,11 +430,11 @@ function bind(){
   window.addEventListener("pagehide",save);
 }
 
-fetch("/api/graph/global").then(r=>r.json()).then(async data=>{
+datasetFetch("/api/graph/global").then(r=>r.json()).then(async data=>{
   const params=new URLSearchParams(location.search);
   const topic=params.get("topic");
   if(topic){
-    const topics=await fetch("/api/topics").then(r=>r.json());
+    const topics=await datasetFetch("/api/topics").then(r=>r.json());
     const rows=topics.topics.find(t=>t.name===topic)?.matches||[];
     const pairs=new Set(rows.filter(r=>!params.has("strict")||
       r.evidence.some(e=>["抽取关系","审核事件"].includes(e.source))).map(r=>r.code+"/"+r.aid));

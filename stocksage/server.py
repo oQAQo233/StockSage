@@ -1,5 +1,6 @@
 """本地只读展示服务；静态资源白名单，无任意文件访问接口。"""
 import json
+import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,6 +8,10 @@ from urllib.parse import parse_qs, urlsplit
 
 WEB = Path(__file__).parent / "web"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/dataset.js": ("dataset.js", "text/javascript; charset=utf-8"),
+          "/events": ("events.html", "text/html; charset=utf-8"),
+          "/events.js": ("events.js", "text/javascript; charset=utf-8"),
+          "/events.css": ("events.css", "text/css; charset=utf-8"),
           "/topics": ("topics.html", "text/html; charset=utf-8"),
           "/topics.css": ("topics.css", "text/css; charset=utf-8"),
           "/topics.js": ("topics.js", "text/javascript; charset=utf-8"),
@@ -47,10 +52,34 @@ def make_handler(report, workbench=None):
 
         def do_GET(self):
             url = urlsplit(self.path)
-            if url.path in {"/api/research", "/api/graph/global", "/api/topics"}:
+            if url.path in {"/api/research", "/api/graph/global", "/api/topics", "/api/events", "/api/datasets"}:
                 from .workbench import from_dashboard
                 from .network import build_network
-                data = workbench if workbench is not None else from_dashboard(report)
+                from .sources import Sources
+                query = parse_qs(url.query)
+                names = {}
+                try:
+                    if isinstance(workbench, Sources):
+                        options = workbench.options()
+                        key = query.get("dataset", [next(iter(options))])[0]
+                        names = {k:v["name"] for k,v in options.items()}
+                        if key not in options:
+                            return self.send(404,dict(error="数据源不在清单中",names=names))
+                        data = workbench.get(key)
+                    else:
+                        data = workbench if workbench is not None else from_dashboard(report)
+                        key, names = "local", {"local":data["label"]}
+                    revision = data.get("revision","local")
+                    if url.path == "/api/datasets":
+                        return self.send(200,dict(names=names,key=key,revision=revision))
+                    if query.get("revision",[revision])[0]!=revision:
+                        return self.send(409,dict(error="数据版本已变更，请刷新"))
+                    if url.path == "/api/events":
+                        from .impact import analyze
+                        return self.send(200,analyze(data,query.get("aid",[""])[0]))
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, StopIteration, sqlite3.Error):
+                    return self.send(422,dict(error="无法读取数据，请检查格式、关联任务和数据文件",
+                                              names=names))
                 if url.path == "/api/topics":
                     from .topics import build_topics
                     return self.send(200, build_topics(data))
@@ -58,6 +87,7 @@ def make_handler(report, workbench=None):
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
                 if asset not in {"/research", "/research.css", "/research.js", "/relations.js",
+                                 "/dataset.js", "/events", "/events.js", "/events.css",
                                  "/global", "/global.css", "/global.js", "/paths.js",
                                  "/compare", "/compare.js", "/compare.css",
                                  "/topics", "/topics.css", "/topics.js"}:

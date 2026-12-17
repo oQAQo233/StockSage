@@ -89,3 +89,10 @@ header a{color:#adf0de;text-decoration:none;white-space:nowrap}
 @media(max-width:740px){header{gap:12px}header strong{font-size:16px}header a{font-size:13px}}
 @media(max-width:960px){header{gap:14px}header span{display:none}}
 @media(max-width:540px){header{gap:12px;overflow-x:auto}header strong{font-size:0;gap:0}header a,header b{font-size:12px;white-space:nowrap}}
+body header{gap:clamp(10px,2vw,30px);overflow-x:auto}
+header>*{flex-shrink:0}
+.sources{display:flex;align-items:center;gap:6px;margin-left:auto}
+.sources select,.sources button{background:#1e414b;border:1px solid #42636c;color:#eafff9;border-radius:7px;padding:6px;font-size:12px;white-space:nowrap}
+#sourceError{background:#fff0df;color:#843615;padding:9px 20px;position:fixed;top:68px;z-index:30}
+@media(max-width:1200px){header #label{display:none}}
+@media(max-width:800px){body header{height:auto;min-height:65px;flex-wrap:wrap;padding:9px 12px;gap:8px 12px}body header b{display:block;line-height:26px}body header strong{font-size:0;gap:0}body header a{font-size:12px}}
