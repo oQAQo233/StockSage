@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 WEB = Path(__file__).parent / "web"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/chat.js": ("chat.js", "text/javascript; charset=utf-8"),
+          "/marked.umd.js": ("marked.umd.js", "text/javascript; charset=utf-8"),
           "/chat.css": ("chat.css", "text/css; charset=utf-8"),
           "/dataset.js": ("dataset.js", "text/javascript; charset=utf-8"),
           "/events": ("events.html", "text/html; charset=utf-8"),
@@ -124,7 +125,7 @@ def make_handler(report, workbench=None):
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
                 if asset not in {"/research", "/research.css", "/research.js", "/relations.js", "/chat.js", "/chat.css",
-                                 "/dataset.js", "/events", "/events.js", "/events.css",
+                                 "/marked.umd.js", "/dataset.js", "/events", "/events.js", "/events.css",
                                  "/global", "/global.css", "/global.js", "/paths.js",
                                  "/compare", "/compare.js", "/compare.css",
                                  "/topics", "/topics.css", "/topics.js"}:

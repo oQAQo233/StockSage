@@ -1,9 +1,81 @@
 "use strict";
-(()=>{
+
+// Use only Marked's lexer. Never interpret HTML or attributes from a message.
+function renderChatMarkdown(parent, text, parser=globalThis.marked){
+  function element(box,tag){
+    const node=parent.ownerDocument.createElement(tag);
+    box.append(node);
+    return node;
+  }
+  function row(group,cells,tag){
+    const tr=element(group,"tr");
+    for(const cell of cells){
+      const td=element(tr,tag);
+      if(cell.align)td.className="align-"+cell.align;
+      render(td,cell.tokens);
+    }
+  }
+  function render(box,tokens){
+    for(const t of tokens){
+      switch(t.type){
+        case "space":case "def":break;
+        case "paragraph":render(element(box,"p"),t.tokens);break;
+        case "heading":render(element(box,"h"+t.depth),t.tokens);break;
+        case "blockquote":case "strong":case "em":case "del":
+          render(element(box,t.type),t.tokens);break;
+        case "hr":case "br":element(box,t.type);break;
+        case "codespan":element(box,"code").textContent=t.text;break;
+        case "code":element(element(box,"pre"),"code").textContent=t.text;break;
+        case "checkbox":box.append(t.checked?"☑ ":"☐ ");break;
+        case "list":{
+          const list=element(box,t.ordered?"ol":"ul");
+          if(t.ordered)list.start=t.start;
+          for(const item of t.items)render(element(list,"li"),item.tokens);
+          break;
+        }
+        case "table":{
+          const wrapper=element(box,"div");
+          wrapper.className="table-scroll";
+          const table=element(wrapper,"table");
+          row(element(table,"thead"),t.header,"th");
+          const body=element(table,"tbody");
+          for(const cells of t.rows)row(body,cells,"td");
+          break;
+        }
+        case "link":{
+          if(!/^https?:\/\//i.test(t.href)){
+            render(box,t.tokens);
+            break;
+          }
+          const a=element(box,"a");
+          a.href=t.href;
+          a.target="_blank";
+          a.rel="noopener noreferrer";
+          render(a,t.tokens);
+          break;
+        }
+        case "text":
+          if(t.tokens)render(box,t.tokens);
+          else box.append(t.text);
+          break;
+        // Raw HTML stays visible as text. Images show alt text without network requests.
+        default:box.append(t.text??t.raw);
+      }
+    }
+  }
+  try{
+    render(parent,parser.lexer(text,{gfm:true,breaks:true}));
+  }catch{
+    parent.textContent=text;
+  }
+}
+
+if(typeof module!=="undefined")module.exports={renderChatMarkdown};
+else (()=>{
   const host=document.createElement("div");
   document.body.append(host);
   const root=host.attachShadow({mode:"open"});
-  // Only the static shell is markup. All questions, answers and citations use textContent.
+  // Only the static shell is markup. Graph evidence remains plain text.
   root.innerHTML=`
     <link rel="stylesheet" href="/chat.css">
     <button id="launch" aria-expanded="false" aria-controls="dialog">
@@ -101,7 +173,7 @@
     lastContext=key;
     const query=new URLSearchParams({dataset:meta.key,revision:meta.revision});
     add(log,"small",label,"scope");
-    add(log,"p",question,"question");
+    renderChatMarkdown(add(log,"div","","question markdown"),question);
     input.value="";
     const response=add(log,"div",meta.chat_model?"正在检索图谱并生成回答…":"正在核对图谱…","answer");
     log.scrollTop=log.scrollHeight;
@@ -115,7 +187,7 @@
       if(!r.ok)throw Error(result.error);
       response.replaceChildren();
       add(response,"small",result.mode);
-      add(response,"p",result.answer);
+      renderChatMarkdown(add(response,"div","","markdown"),result.answer);
       if(result.sources.length){
         const details=add(response,"details","");
         add(details,"summary","查看图谱依据 · "+result.sources.length);
