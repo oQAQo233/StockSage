@@ -21,9 +21,8 @@ class ChatTests(unittest.TestCase):
         self.payload = dict(question="量比怎么算？", context=self.ctx)
 
     def test_window_and_citations(self):
-        model = Mock()
-        result = answer(self.data, self.payload, model)
-        model.assert_not_called()
+        result = answer(self.data, self.payload)
+        self.assertIn("未配置模型", result["mode"])
         for value in ("2026-01-12", "2026-01-16", "+4.76%", "1.029 倍", "采购方"):
             self.assertIn(value, result["answer"])
         self.assertEqual(result["sources"][0]["href"], "/research?code=EX1&aid=contract-1")
@@ -61,12 +60,14 @@ class ChatTests(unittest.TestCase):
         self.assertIn("算术平均", result["answer"])
         self.assertTrue(all("contract-1" not in r["href"] for r in result["sources"]))
 
-    def test_opt_in_and_fallback(self):
-        self.payload["ai"] = True
+    def test_model_by_default_and_fallback(self):
+        self.payload["history"] = [dict(question=str(i), answer="已答") for i in range(3)]
         model = Mock(return_value="模拟解读 [1]")
         result = answer(self.data, self.payload, model)
         self.assertEqual(result["answer"], "模拟解读 [1]")
         body = json.loads(model.call_args.args[0][1]["content"])
+        self.assertEqual(body["history"], self.payload["history"][-2:])
+        self.assertEqual(body["question"], self.payload["question"])
         self.assertIn("采购方", body["evidence"][0]["relation"])
         self.assertNotIn("href", body["evidence"][0])
         for bad in (None, Mock(return_value="无效引用 [99]"), Mock(side_effect=TimeoutError)):
@@ -74,8 +75,10 @@ class ChatTests(unittest.TestCase):
             self.assertIn("本地查询", result["mode"])
             self.assertIn("1.029", result["answer"])
 
-    @patch("stocksage.chat.configured_model", return_value=None)
-    def test_post(self, _):
+    @patch("stocksage.chat.configured_model")
+    def test_post(self, configured_model):
+        model = configured_model.return_value
+        model.return_value = "模拟回答 [1]"
         with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(None, self.data)) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -89,7 +92,12 @@ class ChatTests(unittest.TestCase):
                     return json.load(response)
 
             try:
-                self.assertEqual(post()["mode"], "本地查询")
+                self.assertEqual(post()["answer"], "模拟回答 [1]")
+                self.payload["ai"] = False
+                with self.assertRaises(HTTPError) as err:
+                    post()
+                self.assertEqual(err.exception.code, 409)
+                del self.payload["ai"]
                 for kwargs, code in [({"revision": "old"}, 409), ({"origin": "https://example.org"}, 403)]:
                     with self.assertRaises(HTTPError) as err:
                         post(**kwargs)
@@ -98,6 +106,7 @@ class ChatTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as err:
                     post()
                 self.assertEqual(err.exception.code, 400)
+                model.assert_called_once()
             finally:
                 server.shutdown()
                 thread.join(timeout=2)

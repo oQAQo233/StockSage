@@ -1,4 +1,4 @@
-"""Read-only questions over one workbench revision, with optional model synthesis."""
+"""Model answers grounded in one workbench revision, with a local fallback."""
 import json
 import re
 from http.client import HTTPException
@@ -190,8 +190,9 @@ def answer(data, payload, model=None):
     ctx=dict(payload["context"])
     q=payload["question"].strip()
     facts, refs=retrieve(data,ctx,q)
-    mode="本地查询"
-    if payload.get("ai") is True and model:
+    mode="未配置模型 · 本地查询"
+    if model:
+        mode="模型不可用 · 本地查询"
         history=payload.get("history",[])[-2:]
         evidence=[{k:v for k,v in r.items() if k!="href"} for r in refs]
         try:
@@ -202,11 +203,11 @@ def answer(data, payload, model=None):
                 dict(role="user",content=json.dumps(dict(question=q,history=history,page=ctx["page"],
                     calculations=facts,evidence=evidence),ensure_ascii=False))])
             if text and all(1<=int(i)<=len(refs) for i in re.findall(r"\[(\d+)\]",text)):
-                return dict(answer=text,mode="模型解读",sources=refs)
+                return dict(answer=text,mode="AI 回答",sources=refs)
+            if text:
+                mode="模型引用无效 · 本地查询"
         except (OSError,HTTPException,ValueError,KeyError,TypeError,IndexError,RuntimeError):
             pass
-    if payload.get("ai") is True:
-        mode="模型不可用 · 本地查询"
     if refs and (ctx["page"]=="global" or re.search("关系|关联|角色|参与|证据|谁|路径|投资|依据",q)):
         facts.extend(f"[{i}] {r['relation']}（{r['kind']}）" for i,r in enumerate(refs[:5 if ctx.get("path") else 2],1))
     if not refs:

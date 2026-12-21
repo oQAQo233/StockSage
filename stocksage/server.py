@@ -74,6 +74,9 @@ def make_handler(report, workbench=None):
                     raise ValueError
             except (TypeError,ValueError):
                 return self.send(400,dict(error="问题或页面信息无效"))
+            # An already-open legacy tab may still promise local-only processing.
+            if payload.get("ai") is False:
+                return self.send(409,dict(error="助手已改为直接调用大模型，请刷新页面后重新提问"))
             self.handle_data(payload)
 
         def do_GET(self):

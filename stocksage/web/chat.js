@@ -18,8 +18,10 @@
       <div id="prompts"></div>
       <form>
         <textarea aria-label="输入研究问题" rows="2" maxlength="800" placeholder="问问当前图表、指标或公司关系…"></textarea>
-        <div class="actions"><label><input type="checkbox" id="ai" disabled> 模型解读</label><button id="send" disabled>发送 ↑</button></div>
-        <small id="privacy">正在连接当前数据源…</small>
+        <div class="actions">
+          <small id="privacy">正在连接当前数据源…</small>
+          <button id="send" disabled>发送 ↑</button>
+        </div>
       </form>
     </section>`;
   const get=id=>root.getElementById(id);
@@ -60,16 +62,11 @@
   function welcome(){
     add(log,"p","选中你想了解的报道、图表或连线，再问我。回答会标出当前对象和可核对的依据。","welcome");
   }
-  function privacy(){
-    get("privacy").textContent=get("ai").checked?
-      "将问题、近期对话、计算和摘录发给已配置的模型服务，可能产生费用。":
-      "本地查询 · 可解释指标和图谱关系。"+(meta?.chat_model?"":"未配置模型。");
-  }
-  get("ai").onchange=privacy;
   sourceReady.then(info=>{
     meta=info;
-    get("ai").disabled=!info.chat_model;
-    privacy();
+    get("privacy").textContent=info.chat_model?
+      "问题、近期对话、计算和摘录将发送给模型服务，可能产生费用。":
+      "未配置模型，当前仅提供本地查询。";
   }).catch(()=>get("privacy").textContent="数据源不可用，请刷新页面。");
   function toggle(open){
     dialog.hidden=!open;
@@ -98,22 +95,22 @@
     e.preventDefault();
     const question=input.value.trim(),ctx=current();
     if(!question||!ctx||!meta||controller)return;
-    const {label,...context}=ctx,ai=get("ai").checked;
-    const key=JSON.stringify([context,ai]);
+    const {label,...context}=ctx;
+    const key=JSON.stringify(context);
     if(key!==lastContext)history=[];
     lastContext=key;
     const query=new URLSearchParams({dataset:meta.key,revision:meta.revision});
     add(log,"small",label,"scope");
     add(log,"p",question,"question");
     input.value="";
-    const response=add(log,"div",ai?"检索图谱并生成解释…":"正在核对图谱…","answer");
+    const response=add(log,"div",meta.chat_model?"正在检索图谱并生成回答…":"正在核对图谱…","answer");
     log.scrollTop=log.scrollHeight;
     controller=new AbortController();
     const timeout=setTimeout(()=>controller?.abort(),35000);
     current();
     try{
       const r=await fetch("/api/chat?"+query,{method:"POST",signal:controller.signal,
-        headers:{"Content-Type":"application/json"},body:JSON.stringify({context,question,ai,history:ai?history:[]})});
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({context,question,history})});
       const result=await r.json();
       if(!r.ok)throw Error(result.error);
       response.replaceChildren();
@@ -128,7 +125,7 @@
           add(details,"a",s.title+" ↗").href=s.href;
         });
       }
-      if(ai)history=[...history,{question,answer:result.answer.slice(0,700)}].slice(-2);
+      history=[...history,{question,answer:result.answer.slice(0,700)}].slice(-2);
     }catch(err){
       response.textContent=err.name==="AbortError"?"请求已停止，请重试。":err.message;
     }finally{
