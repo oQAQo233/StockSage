@@ -576,3 +576,17 @@ function pathPanel(box){
     }
   });
 }
+
+window.studyContext=()=>{
+  if(!links)return;
+  const edge=links?.find(e=>e.idx===state?.edge);
+  const path=route?.steps;
+  const rows=path||(edge?[edge]:[]);
+  const label=path?route.ids.map(id=>nodes.get(id).name).join(" → "):
+    edge?[nodes.get(edge.a).name,edge.label,nodes.get(edge.b).name].join(" → "):
+    nodes.get(state?.selected)?.name||"全局图谱";
+  return {page:"global",focus:state?.selected,label,path:!!path,
+    start:state.start,end:state.end,types:state.types,relations:state.relations,
+    edges:rows.map(e=>[e.a,e.b,e.label]),
+    counts:[visible?.length,links?.length]};
+};

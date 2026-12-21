@@ -20,6 +20,16 @@ class NoRedirect(HTTPRedirectHandler):
         raise ModelUnavailable("Model redirect refused")
 
 
+def chat_request(config, opener, payload, timeout=None):
+    headers = {"Content-Type": "application/json"}
+    if config.api_key:
+        headers["Authorization"] = "Bearer " + config.api_key
+    if config.session_id:
+        headers["x-opencode-session"] = config.session_id
+    req = Request(config.base_url.rstrip("/") + "/chat/completions", data=json_text(payload).encode(), headers=headers)
+    with opener.open(req, timeout=timeout or config.timeout) as response:
+        return json.loads(response.read().decode())
+
 class ModelClient:
     def __init__(self, repo, transport=None):
         self.repo, self.config, self.transport = repo, repo.config.model, transport
@@ -30,14 +40,7 @@ class ModelClient:
                     tool_calling=self.config.tool_calling, basis="explicit_configuration_not_probe")
 
     def _http(self, payload, timeout=None):
-        headers = {"Content-Type": "application/json"}
-        if self.config.api_key:
-            headers["Authorization"] = "Bearer " + self.config.api_key
-        if self.config.session_id:
-            headers["x-opencode-session"] = self.config.session_id
-        req = Request(self.config.base_url.rstrip("/") + "/chat/completions", data=json_text(payload).encode(), headers=headers)
-        with self.opener.open(req, timeout=timeout or self.config.timeout) as response:
-            return json.loads(response.read().decode())
+        return chat_request(self.config, self.opener, payload, timeout)
 
     def complete(self, messages, *, document_hash="", prompt_version="v1", schema_version="v1",
                  validator=None, tools=None, remaining_tokens=None, remaining_seconds=None):

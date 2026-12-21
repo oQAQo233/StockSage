@@ -134,6 +134,7 @@ function select(item, reveal=false) {
 }
 
 function draw() {
+  window.studyDate=selected?.anchor||stock?.bars.at(-1)?.[0];
   const bars = stock.bars;
   const container = $("chart");
   container.replaceChildren();
@@ -171,7 +172,10 @@ function draw() {
     if (volume) add("rect",{x:x(i)-width*.34,y:y(i),width:width*.68,height:232-y(i),fill:"#64bcac",rx:2});
     if (i%Math.ceil(bars.length/7)===0) add("text",{x:x(i),y:262,"text-anchor":"middle"},short(date));
     const area = add("rect",{x:x(i)-width/2,y:0,width,height:240,fill:"transparent"});
-    area.onmouseenter = () => $("hover").textContent = short(date)+" · 收盘 "+close+" · "+(vol/10000).toFixed(1)+" 万股";
+    area.onmouseenter = () => {
+      window.studyDate=date;
+      $("hover").textContent = short(date)+" · 收盘 "+close+" · "+(vol/10000).toFixed(1)+" 万股";
+    };
     const group = articles.filter(n=>n.anchor===date);
     if (!group.length) return;
     const active = group.includes(selected);
@@ -203,3 +207,12 @@ datasetFetch("/api/research").then(r=>r.json()).then(data=>{
   $("label").textContent = "加载失败，请检查本地服务后刷新";
   console.error(error);
 });
+
+window.studyContext=()=>{
+  if(!stock)return;
+  const graph=!$("network").hidden;
+  const mode=graph?"graph":volume?"volume":"price";
+  return {page:"research",code:stock?.code,aid:selected?.ids[0],mode,
+    date:graph?null:window.studyDate,relation:graph?window.studyRelation:null,
+    label:[stock?.name,graph?"知识图谱":volume?"成交量":"收盘价",graph?window.studyRelation:window.studyDate,selected?.title].filter(Boolean).join(" · ")};
+};

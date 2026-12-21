@@ -8,6 +8,8 @@ from urllib.parse import parse_qs, urlsplit
 
 WEB = Path(__file__).parent / "web"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/chat.js": ("chat.js", "text/javascript; charset=utf-8"),
+          "/chat.css": ("chat.css", "text/css; charset=utf-8"),
           "/dataset.js": ("dataset.js", "text/javascript; charset=utf-8"),
           "/events": ("events.html", "text/html; charset=utf-8"),
           "/events.js": ("events.js", "text/javascript; charset=utf-8"),
@@ -31,6 +33,9 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
 
 
 def make_handler(report, workbench=None):
+    from .chat import configured_model
+    model = configured_model()
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             pass
@@ -50,9 +55,33 @@ def make_handler(report, workbench=None):
             self.end_headers()
             self.wfile.write(body)
 
+        def do_POST(self):
+            if urlsplit(self.path).path != "/api/chat":
+                return self.send(404,dict(error="资源不存在"))
+            host = self.headers.get("Host","")
+            if (host not in {f"127.0.0.1:{self.server.server_port}",f"localhost:{self.server.server_port}"}
+                    or self.headers.get("Origin") != "http://" + host
+                    or self.headers.get_content_type() != "application/json"):
+                return self.send(403,dict(error="请从本机工作台提问"))
+            try:
+                size = int(self.headers.get("Content-Length","0"))
+                if not 0 < size <= 32768:
+                    return self.send(413,dict(error="消息过长，请缩短问题"))
+                payload = json.loads(self.rfile.read(size))
+                if (not isinstance(payload,dict) or not isinstance(payload.get("context"),dict)
+                        or not isinstance(payload.get("question"),str)
+                        or not 0 < len(payload["question"].strip()) <= 800):
+                    raise ValueError
+            except (TypeError,ValueError):
+                return self.send(400,dict(error="问题或页面信息无效"))
+            self.handle_data(payload)
+
         def do_GET(self):
+            self.handle_data()
+
+        def handle_data(self, chat=None):
             url = urlsplit(self.path)
-            if url.path in {"/api/research", "/api/graph/global", "/api/topics", "/api/events", "/api/datasets"}:
+            if chat is not None or url.path in {"/api/research", "/api/graph/global", "/api/topics", "/api/events", "/api/datasets"}:
                 from .workbench import from_dashboard
                 from .network import build_network
                 from .sources import Sources
@@ -71,7 +100,12 @@ def make_handler(report, workbench=None):
                         key, names = "local", {"local":data["label"]}
                     revision = data.get("revision","local")
                     if url.path == "/api/datasets":
-                        return self.send(200,dict(names=names,key=key,revision=revision))
+                        return self.send(200,dict(names=names,key=key,revision=revision,chat_model=bool(model)))
+                    if chat is not None:
+                        from .chat import answer
+                        if query.get("dataset")!=[key] or query.get("revision")!=[revision]:
+                            return self.send(409,dict(error="数据已更新，请刷新后重新提问"))
+                        return self.send(200,answer(data,chat,model))
                     if query.get("revision",[revision])[0]!=revision:
                         return self.send(409,dict(error="数据版本已变更，请刷新"))
                     if url.path == "/api/events":
@@ -86,7 +120,7 @@ def make_handler(report, workbench=None):
                 return self.send(200, data if url.path == "/api/research" else build_network(data))
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
-                if asset not in {"/research", "/research.css", "/research.js", "/relations.js",
+                if asset not in {"/research", "/research.css", "/research.js", "/relations.js", "/chat.js", "/chat.css",
                                  "/dataset.js", "/events", "/events.js", "/events.css",
                                  "/global", "/global.css", "/global.js", "/paths.js",
                                  "/compare", "/compare.js", "/compare.css",

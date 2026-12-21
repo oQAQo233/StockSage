@@ -15,6 +15,7 @@ const direct=r=>r.evidence.some(e=>["抽取关系","审核事件"].includes(e.so
 const count=rows=>unique(rows.map(r=>r.aid)).length;
 let topics,stocks,current,selected,article,checked;
 function trend(codes){
+  window.topicDate=null;
   const box=$("trend");
   box.replaceChildren();
   const prices=codes.map(c=>new Map(stocks.get(c).bars.filter(b=>b[1]>0).map(b=>[b[0],b[1]])));
@@ -41,7 +42,10 @@ function trend(codes){
   mark("line",{x1:0,x2:540,y1:points[0][1],y2:points[0][1],stroke:"#aabbc5","stroke-dasharray":"4 4"});
   mark("polyline",{points:points.join(" "),fill:"none",stroke:"#008979","stroke-width":2.5});
   const caption=add(box,"div");
-  const describe=i=>caption.textContent=dates[i]+"  ·  "+values[i].toFixed(2)+"%";
+  const describe=i=>{
+    window.topicDate=dates[i];
+    caption.textContent=dates[i]+"  ·  "+values[i].toFixed(2)+"%";
+  };
   describe(values.length-1);
   points.forEach(([cx,cy],i)=>{
     const dot=mark("circle",{cx,cy,r:4,fill:"#008979",tabindex:0});
@@ -172,3 +176,8 @@ Promise.all(["/api/topics","/api/research"].map(path=>datasetFetch(path).then(r=
   $("strict").onchange=()=>{checked=null;render();};
   render();
 }).catch(error=>{$("message").hidden=false;$("message").textContent="无法加载主题，请检查服务后刷新。";console.error(error);});
+
+window.studyContext=()=>!$("content").hidden&&current&&({
+  page:"topics",topic:current.name,strict:$("strict").checked,code:selected,aid:article,date:window.topicDate,
+  label:[current.name,stocks.get(selected)?.name,"等权变化",window.topicDate].filter(Boolean).join(" · ")
+});

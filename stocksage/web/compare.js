@@ -74,6 +74,10 @@ async function startComparison(){
   let focus=params.get("focus")||"news:"+params.get("aid");
   let relative=params.get("mode")!=="price", from=params.get("start"), to=params.get("end");
   let dates=[],hits=[],cursor=params.get("date");
+  window.studyContext=()=>codes.length>0&&({
+    page:"compare",codes,focus,start:from,end:to,date:cursor,mode:relative?"pct":"price",
+    label:[codes.map(c=>catalog.get(c).name).join("、"),relative?"累计涨跌":"收盘价",cursor].join(" · ")
+  });
   $("scope").value=params.get("scope")==="all"?"all":"any";
   $("label").textContent=data.label;
   function save(){

@@ -113,6 +113,7 @@ function clipLabel(value,limit) {
 }
 
 function paint() {
+  window.studyRelation=null;
   const canvas=$("canvas");
   canvas.replaceChildren();
   canvas.scrollLeft=0;
@@ -173,6 +174,7 @@ function paint() {
   shown.forEach((n,i)=>{
     const y=195+(i-(shown.length-1)/2)*75;
     const inspect=()=>{
+      window.studyRelation=n.name+" "+n.edge;
       scene.querySelectorAll(".chosen").forEach(v=>v.classList.remove("chosen"));
       vertex.classList.add("chosen");
       wire.classList.add("chosen");

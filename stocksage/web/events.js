@@ -110,3 +110,8 @@ datasetFetch("/api/research").then(r=>r.json()).then(data=>{
   $("query").oninput=$("only").onchange=filter;
   load(index.get(aid)||articles.find(n=>n.events.length)||articles[0]);
 }).catch(()=>{$("summary").textContent="数据不可用，请更换数据源。";});
+
+window.studyContext=()=>!$("market").hidden&&active&&({
+  page:"events",code:active.code,aid:selected.id,period,
+  label:active.name+" · 后 "+period+" 日 · "+selected.title
+});
