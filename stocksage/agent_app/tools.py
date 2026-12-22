@@ -1,5 +1,5 @@
 """Tools expose bounded business queries; paths/credentials are never tool parameters."""
-from stocksage.domain import DataScope, symbol
+from stocksage.domain import DataScope
 from stocksage.knowledge_processing import stock_view
 from stocksage.knowledge_processing.entity_linking import linked_graph
 from .policy import PolicyError, ToolRegistry

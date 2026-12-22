@@ -181,10 +181,10 @@ def validate_contract(directory, stocks, prices, news, metadata):
         fields(row, CALENDAR_FIELDS)
         provenance(row)
         day = date.fromisoformat(row["date"])
-        key = row["exchange"], row["date"]
-        if row["exchange"] not in {"SH", "SZ"} or day.isoformat() != row["date"] or day.weekday() > 4 or not start <= day <= end or key in sessions:
+        session = row["exchange"], row["date"]
+        if row["exchange"] not in {"SH", "SZ"} or day.isoformat() != row["date"] or day.weekday() > 4 or not start <= day <= end or session in sessions:
             raise ValueError("交易日历日期、交易所或唯一性无效")
-        sessions.add(key)
+        sessions.add(session)
     for row in prices:
         if (lookup[row["symbol"]]["exchange"], row["date"]) not in sessions:
             raise ValueError(f"行情日期不在交易日历：{row['date']}")

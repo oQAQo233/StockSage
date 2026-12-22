@@ -125,7 +125,6 @@ class ResearchRuntime:
         elif phase == 4:
             o = session["observations"]
             market = o["get_market_context"].get("result", {})
-            view = o["get_stock_knowledge"].get("result", {})
             components = []
             # Always verify market coverage through collector if available: a nonempty price list isn't complete coverage.
             if self.jobs.market or not market.get("prices") or not market.get("securities"):

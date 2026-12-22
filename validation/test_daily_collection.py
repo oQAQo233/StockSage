@@ -11,7 +11,6 @@ from unittest.mock import patch
 from stocksage.agent_app import application
 from stocksage.domain import DataScope
 from stocksage.foundation import AppConfig
-from stocksage.foundation.jobs import JobService
 from stocksage.tushare import (MarketKnowledgeBase, StockScope, TushareClient,
     collect_daily_data, collect_market_data, import_securities)
 from stocksage.tushare.__main__ import main as market_cli

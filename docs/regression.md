@@ -47,7 +47,7 @@ if ($LASTEXITCODE) { throw "关联路径检查失败" }
 
 ## 持续集成
 
-[GitHub Actions](../.github/workflows/ci.yml) 在推送、Pull Request 和手动触发时运行。两个回归任务检查语法、执行离线回归、构建源码包和 wheel，并在临时环境验证基础包。Node.js 24 单独执行三个前端脚本。构建和安装工具需要联网，测试不需要服务密钥或本机数据库。
+[GitHub Actions](../.github/workflows/ci.yml) 在推送、Pull Request 和手动触发时运行。独立的 quality 任务在 Ubuntu / Python 3.12 上按[开发规范](../CONTRIBUTING.md)运行 Ruff 和 mypy。两个回归任务检查语法、执行离线回归、构建源码包和 wheel，并在临时环境验证基础包。Node.js 24 单独执行三个前端脚本。构建和安装工具需要联网，测试不需要服务密钥或本机数据库。
 
 - Ubuntu / Python 3.10 验证最低支持版本，不安装可选依赖，最多跳过 18 项。
 - Windows / Python 3.12 安装新闻和图谱依赖，额外覆盖两项正文和一项本地 LLM 协议测试，最多跳过 15 项。历史报告渲染测试需要本地样本，CI 另用合成报告运行 `stocksage-graph` 验证 PyVis。

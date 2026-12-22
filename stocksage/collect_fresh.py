@@ -27,8 +27,8 @@ def price_rows(payload, provider, basis):
 
 
 def article_record(payload, charset, spec, stocks, fetched_at):
-    match = re.search(br'charset\s*=\s*["\x27]?([\w-]+)', payload[:8000], re.I)
-    encoding = charset or (match[1].decode("ascii") if match else "utf-8")
+    charset_match = re.search(br'charset\s*=\s*["\x27]?([\w-]+)', payload[:8000], re.I)
+    encoding = charset or (charset_match[1].decode("ascii") if charset_match else "utf-8")
     html = payload.decode(encoding)
     page = PageMetadata()
     page.feed(html)
@@ -55,9 +55,9 @@ def article_record(payload, charset, spec, stocks, fetched_at):
         match = re.search(r"(20\d{2})年(\d{1,2})月(\d{1,2})日\s*(\d{2}):(\d{2})(?::(\d{2}))?", visible)
         if not match:
             raise ValueError("页面缺少可核验的完整发布时间")
-        values = [int(v) if v else 0 for v in match.groups()]
+        year, month, day, hour, minute, second = (int(v or 0) for v in match.groups())
         precision = "second" if match[6] else "minute"
-        published = datetime(*values, tzinfo=SHANGHAI).isoformat()
+        published = datetime(year, month, day, hour, minute, second, tzinfo=SHANGHAI).isoformat()
     evidence = []
     for symbol in spec["symbols"]:
         stock = next(s for s in stocks if s["symbol"] == symbol)
@@ -176,7 +176,8 @@ def normalize(raw_dir, directory, mode):
         digest = content_hash(item["title"], item["body"])
         if item["url"] in seen_urls or digest in seen_hashes:
             continue
-        seen_urls.add(item["url"]); seen_hashes.add(digest)
+        seen_urls.add(item["url"])
+        seen_hashes.add(digest)
         available = timestamp(item["fetched_at"]) if mode == "observed" else publication_bound(item)+timedelta(minutes=5)
         news.append(dict(id="FRESH-"+hashlib.sha256(item["url"].encode()).hexdigest()[:16],
                          **{key:item[key] for key in ("title","body","source","url","published_at","published_precision","fetched_at","event_type","event_evidence","document_type","text_kind","link_evidence")},

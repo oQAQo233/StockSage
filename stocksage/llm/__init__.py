@@ -8,7 +8,7 @@ from stocksage.domain import digest, json_text
 
 
 class ModelUnavailable(RuntimeError):
-    pass
+    usage: int
 
 
 class ModelBudgetExceeded(ModelUnavailable):
@@ -68,6 +68,7 @@ class ModelClient:
             return dict(value=value, usage=0, cache_key=cache_key, cached=True)
         used = 0
         deadline = time.monotonic() + remaining_seconds if remaining_seconds is not None else None
+        error: ModelUnavailable
         for attempt in range(cfg.retries + 1):
             if remaining_tokens is not None and used + reserve > remaining_tokens:
                 error = ModelBudgetExceeded("Model token budget exhausted before request")

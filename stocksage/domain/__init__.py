@@ -1,16 +1,16 @@
 """Shared, provider independent contracts. Times are explicit, timezone aware UTC."""
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Literal
 
-from stocksage.tushare.models import day, digest, instant, json_text, symbol
+from stocksage.tushare.models import day, digest as digest, instant, json_text, symbol
 
 
-def utc(value):
+def utc(value: str) -> str:
     return instant(value).astimezone(timezone.utc).isoformat()
 
 
-def now():
+def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
@@ -22,7 +22,7 @@ class DataScope:
     as_of: str
     availability: str = "observed"
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         object.__setattr__(self, "symbols", tuple(dict.fromkeys(symbol(s) for s in self.symbols)))
         object.__setattr__(self, "start_date", day(self.start_date))
         object.__setattr__(self, "end_date", day(self.end_date))
@@ -53,7 +53,7 @@ class DocumentVersion:
     business_date: str | None = None
     media_type: str = "text/markdown"
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if any(not isinstance(v,str) for v in (self.source,self.url,self.title,self.media_type)):
             raise ValueError("Invalid document metadata types")
         for value in (self.observed_at, self.processed_at, self.disclosed_at):
@@ -75,7 +75,7 @@ class EvidenceRef:
     quote: str
     page: int | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if any(type(v) is not int for v in (self.paragraph,self.start,self.end)) or not isinstance(self.quote,str):
             raise ValueError("Invalid evidence types")
         if self.paragraph < 1 or self.start < 0 or self.end <= self.start or not self.quote:
@@ -126,7 +126,7 @@ class Event:
     verification: str = "source_claim_not_human_verified"
     extractor: str = "rule-v1"
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.event_type not in EVENT_TYPES or self.state not in EVENT_STATES:
             raise ValueError("Unknown event type/state")
         if not self.company_id.startswith("issuer:") or not self.summary or self.version_id != self.evidence.version_id:
@@ -173,6 +173,6 @@ class ResearchReport:
     generated_at: str
 
 
-def encode(value):
+def encode(value: Any) -> dict[str, Any]:
     import json
     return json.loads(json_text(asdict(value)))

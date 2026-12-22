@@ -12,6 +12,8 @@ import re
 from collections import Counter
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
+from .models import Article
+
 #: 常见的跟踪参数，直接在规范化时丢掉
 TRACKING_PARAMS = {
     "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
@@ -104,7 +106,7 @@ def jaccard(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a | b)
 
 
-def find_duplicates(items: list, threshold: int = 6, min_jaccard: float = 0.55) -> dict[str, str]:
+def find_duplicates(items: list[Article], threshold: int = 6, min_jaccard: float = 0.55) -> dict[str, str]:
     """返回 {重复者 id: 保留者 id}。
 
     两道闸门，缺一不可：
@@ -114,7 +116,7 @@ def find_duplicates(items: list, threshold: int = 6, min_jaccard: float = 0.55) 
     只用 SimHash 会误判——同一场选举的两篇不同报道，词分布很像，但正文重叠很低。
     这正是本地样例集「阈值 7 抓住转载稿」在真实新闻上会翻车的原因。
     """
-    kept: list[tuple[object, set[str]]] = []
+    kept: list[tuple[Article, set[str]]] = []
     mapping: dict[str, str] = {}
 
     for item in items:

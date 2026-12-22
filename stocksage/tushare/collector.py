@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import date, timedelta
 
 from .client import TushareClient
-from .models import EXCHANGES, StockScope, api_day, day, json_text, now, optional_day
+from .models import EXCHANGES, QueryResult, StockScope, api_day, day, json_text, now, optional_day
 from . import normalize as norm
 from .store import MarketKnowledgeBase
 
@@ -40,7 +40,8 @@ def collect_market_data(*, scope: StockScope, start_date: str, end_date: str,
                   include_shareholders=include_shareholders, include_actions=include_actions,
                   include_adjustments=include_adjustments, resume=resume)
     run_id = store.start_run(config)
-    tasks, warnings, selected = [], [], []
+    tasks: list[dict] = []
+    warnings: list[str] = []
     summary = dict(run_id=run_id, status="running", database=str(store.path), config=config,
                    selected_symbols=[], tasks=tasks, warnings=warnings,
                    limitations=["主数据和行业筛选基于采集时目录，不代表历史完整股票池。",
@@ -50,7 +51,8 @@ def collect_market_data(*, scope: StockScope, start_date: str, end_date: str,
 
     def task(api, params, handler=None, *, label=None):
         key = label or f"{api}:{json_text(params)}"
-        received, written, found = 0, 0, []
+        received, written = 0, 0
+        found: list[tuple[dict, QueryResult]] = []
         try:
             for result in client.pages(api, params):
                 store.add_request(run_id, result)
@@ -60,7 +62,7 @@ def collect_market_data(*, scope: StockScope, start_date: str, end_date: str,
                 records = [record for row, result in found for record in handler(row, result)]
                 # 股东快照的批次覆盖全部分页；同一报告期修订时不能混入上批已消失的股东。
                 batch = found[0][1].request_id if found else None
-                unique = {}
+                unique: dict[tuple[str, str], dict] = {}
                 for record in records:
                     if record[0] == "shareholding" or record[0] == "relation" and record[-1].get("predicate") == "holds_shares":
                         record[-1]["snapshot_batch"] = batch
@@ -102,7 +104,7 @@ def collect_market_data(*, scope: StockScope, start_date: str, end_date: str,
                 company_rows[code] = match[0]
             else:
                 warnings.append(f"{code} 未取得公司资料；没有构造虚假的公司关系")
-        name_candidates = {}
+        name_candidates: dict[str, list[str]] = {}
         for code, row in company_rows.items():
             name = row.get("com_name")
             if name:

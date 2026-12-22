@@ -47,7 +47,7 @@ def http_get(
                 time.sleep(wait)
             continue
         return resp
-    return last  # type: ignore[return-value]
+    return last
 
 
 class RateLimiter:

@@ -46,7 +46,8 @@ def collect_daily_data(*, scope, start_date, end_date,
     for code in scope.symbols:
         params = dict(ts_code=code, start_date=api_day(start), end_date=api_day(end))
         received = written = 0
-        unique, dates = {}, set()
+        unique: dict[str, tuple] = {}
+        dates = set()
         error = None
         try:
             for result in client.pages("daily", params):

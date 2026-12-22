@@ -1,6 +1,5 @@
 """Executable offline protocol acceptance. All securities, news and model outputs fictional."""
 from contextlib import contextmanager
-from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -20,7 +19,7 @@ from stocksage.news_knowledge.models import ArticleStub
 from stocksage.tushare import TushareClient
 
 
-NEWS = [
+NEWS: list[dict[str, str | None]] = [
     dict(body="测试甲拟回购100万元。", kind="buyback", state="planned", amount="100万元"),
     dict(body="测试甲与测试乙拟签订合同，合同编号:A001，金额200万元。", kind="contract", state="planned", amount="200万元", identity="合同编号:A001"),
     dict(body="测试甲与测试乙已签订合同，合同编号:A001，金额200万元。", kind="contract", state="completed", amount="200万元", identity="合同编号:A001"),
@@ -82,7 +81,7 @@ def mock_model(payload):
         item = next(n for n in NEWS if n["body"] == data["body"])
         events = []
         if item["kind"]:
-            quote = item["body"]
+            quote = data["body"]
             events.append(dict(company_id="issuer:000001.SZ",event_type=item["kind"],state=item["state"],summary=quote,
                 evidence=encode(EvidenceRef(data["document"]["version_id"],1,0,len(quote),quote)),
                 business_date=item.get("business_date"),amount_text=item.get("amount"),identity_key=item.get("identity")))

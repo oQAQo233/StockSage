@@ -33,7 +33,9 @@ def persist(path, stocks, prices, news, report, calendar=None):
         connection.executemany("INSERT INTO prices (symbol,date,open,high,low,close,volume) VALUES (:symbol,:date,:open,:high,:low,:close,:volume)", prices)
         connection.executemany("INSERT INTO news (id,title,body,source,url,published_at,available_at,event_type) VALUES (:id,:title,:body,:source,:url,:published_at,:available_at,:event_type)", news)
         # 扩展字段随规范记录完整落库；兼容已有 demo 数据库，避免来源字段在持久化时丢失。
-        encode = lambda row: json.dumps(row, ensure_ascii=False, allow_nan=False)
+        def encode(row):
+            return json.dumps(row, ensure_ascii=False, allow_nan=False)
+
         connection.executemany("UPDATE stocks SET attributes_json=? WHERE symbol=?", [(encode(s), s["symbol"]) for s in stocks])
         connection.executemany("UPDATE prices SET attributes_json=? WHERE symbol=? AND date=?", [(encode(p), p["symbol"], p["date"]) for p in prices])
         connection.executemany("UPDATE news SET attributes_json=? WHERE id=?", [(encode(n), n["id"]) for n in news])

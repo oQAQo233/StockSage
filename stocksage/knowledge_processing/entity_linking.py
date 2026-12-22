@@ -221,7 +221,7 @@ class LinkingAgent:
         return None
 
     def decide(self, unit, candidates, evidence):
-        result = dict(status="unmatched",company_id=None,ts_codes=[],method="no_catalog_candidate")
+        result: dict = dict(status="unmatched",company_id=None,ts_codes=[],method="no_catalog_candidate")
         if unit["sense_label"] and unit["sense_label"] not in COMPANY_SENSES:
             return {**result,"status":"non_company","method":"non_company_sense"}
         if not candidates:
@@ -281,7 +281,7 @@ class LinkingAgent:
         started=time.monotonic()
         usage=0
         errors=[]
-        docs={}
+        docs: dict[str, dict | None] = {}
         for unit in pending[:limit]:
             if time.monotonic()-started >= self.repo.config.max_seconds:
                 break

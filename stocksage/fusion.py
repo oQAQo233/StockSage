@@ -18,7 +18,7 @@ def sentiment(text):
 
 def align_news(prices, news):
     cutoffs = [datetime.combine(datetime.fromisoformat(row["date"]).date(), time(15), SHANGHAI) for row in prices]
-    buckets = {row["date"]: [] for row in prices}
+    buckets: dict[str, list[dict]] = {row["date"]: [] for row in prices}
     pending = []
     for item in news:
         position = bisect_left(cutoffs, timestamp(item["available_at"]))

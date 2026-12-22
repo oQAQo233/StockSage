@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import time
 
-from stocksage.domain import DataScope, day, utc
+from stocksage.domain import utc
 from stocksage.tushare import StockScope, collect_market_data
 
 

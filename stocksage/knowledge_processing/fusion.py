@@ -4,7 +4,7 @@ Semantic decisions come from extraction plus model review. Deterministic checks
 enforce evidence and catalog boundaries, not sentence position or trigger words.
 Model-reviewed claims are never described as independently verified facts.
 """
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import asdict
 import json
 import re
@@ -189,7 +189,7 @@ class FusionAgent:
 
     def _candidates(self, inputs, article_id, body):
         securities = {s['ts_code']:s for s in inputs['snapshot']['catalog']['security']}
-        found = {}
+        found: dict[str, dict] = {}
         def add(code, name, status, origin):
             if code not in securities or not name or name not in body:
                 return
@@ -267,7 +267,10 @@ class FusionAgent:
             '状态区分计划、完成、否认；无法确定用unknown。summary用中文，严格限于引用支持的内容。'
             '覆盖不足或超过5个事件写入coverage_notes，不要宣称穷尽。'
             '只能调用submit_events一次提交结果；不输出自由文本。')
-        validate=lambda v:validate_candidates(self.repo,doc,v,catalog,self.repo.time())
+
+        def validate(value):
+            return validate_candidates(self.repo, doc, value, catalog, self.repo.time())
+
         extracted, usage=self._call('submit_events',EXTRACT_SCHEMA,
             [dict(role='system',content=prompt),dict(role='user',content=json_text(context))],validate,
             document_hash=doc['body_hash'],budget=remaining_tokens,seconds=remaining_seconds)
@@ -301,7 +304,7 @@ class FusionAgent:
                 usage+=cost
                 decisions=reviewed['decisions']
             except Exception as error:
-                error.usage=usage+getattr(error,'usage',0)
+                setattr(error, 'usage', usage + getattr(error, 'usage', 0))
                 raise
         reviewed_at=self.repo.time()
         decision_map={d['candidate_id']:d for d in decisions}

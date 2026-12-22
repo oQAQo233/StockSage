@@ -117,7 +117,7 @@ def extract_article(payload, charset, spec, fetched_at):
 
 def download(raw_dir):
     raw_dir.mkdir(parents=True)
-    manifest = dict(start=START, end=END, requests=[], adapter_version="tencent-cnfin-sina-v1")
+    manifest: dict = dict(start=START, end=END, requests=[], adapter_version="tencent-cnfin-sina-v1")
     for symbol in ("sh600519", "sz000858", "sh000300"):
         url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?" + urlencode({"param": f"{symbol},day,{START},{END},320,qfq"})
         payload, _ = fetch(url)

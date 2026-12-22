@@ -56,7 +56,8 @@ def load_graph(report_path=None, db_path=None, symbol=None, extractor=""):
             raise ValueError("数据库没有 triples 或 snapshots 表")
         sql = "SELECT subject,predicate,object,confidence,article_id,extractor FROM triples"
         rows = conn.execute(sql + (" WHERE extractor=?" if extractor else ""), (extractor,) if extractor else ()).fetchall()
-        nodes, edges = {}, []
+        nodes = {}
+        edges: list[dict] = []
         for row in rows:
             ids = []
             for name in (row["subject"],row["object"]):
@@ -72,7 +73,7 @@ def select_graph(graph, limit=300, min_degree=1, extractor=""):
     if limit < 1 or min_degree < 0:
         raise ValueError("limit须为正整数，min-degree须非负")
     candidates = [e for e in graph["edges"] if not extractor or not e.get("triple_id") or e.get("backend")==extractor][:limit]
-    degree = {}
+    degree: dict[str, int] = {}
     for e in candidates:
         for identifier in (e["source"],e["target"]):
             degree[identifier] = degree.get(identifier,0)+1
@@ -93,13 +94,15 @@ def render_graph(graph, out):
         label = n["label"]
         details = [label,"类型："+kind]
         for key in ("evidence_id","published_at","available_at","url"):
-            if n.get(key): details.append(f"{key}：{n[key]}")
+            if n.get(key):
+                details.append(f"{key}：{n[key]}")
         net.add_node(n["id"],label=label[:24]+("…" if len(label)>24 else ""),group=kind,
                      size=12+min(graph["degree"].get(n["id"],0),20)*1.4,color=colors.get(kind,"#77a4ba"),
                      shape="box" if kind=="news" else "dot",title="<br>".join(html.escape(d) for d in details))
     for index,e in enumerate(graph["edges"]):
         details=[e["relation"],"证据："+str(e.get("evidence_id") or "证券主数据")]
-        if e.get("evidence_text"): details.append(e["evidence_text"])
+        if e.get("evidence_text"):
+            details.append(e["evidence_text"])
         net.add_edge(e["source"],e["target"],id=f"edge-{index}",label=e["relation"],
                      title="<br>".join(html.escape(d) for d in details),color="#c29550" if e.get("triple_id") else "#a8bdb8")
     out=Path(out)

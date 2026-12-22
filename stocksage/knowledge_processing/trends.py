@@ -5,6 +5,7 @@ but neither temporal alignment nor model agreement establishes causation.
 """
 from collections import defaultdict
 from datetime import datetime, time
+from typing import TypedDict
 
 from stocksage.domain import day, digest, json_text, symbol, utc
 from stocksage.tushare.models import SHANGHAI
@@ -28,7 +29,25 @@ def _close_time(date):
     return datetime.combine(datetime.fromisoformat(date).date(), time(15), SHANGHAI)
 
 
-def align_window(published_at, prices, as_of, price_end=None):
+class _AlignedFields(TypedDict, total=False):
+    baseline_date: str
+    calendar_gap_days: int
+    reaction_observed_dates: list[str]
+
+
+class EventWindow(_AlignedFields):
+    published_local: str
+    anchor_date: str | None
+    alignment: str
+    pre_5_bar_change_pct: float | None
+    post_close_change_pct: dict[str, float | None]
+    anchor_volume_ratio_to_prior_5: float | None
+    observations: list[dict]
+    gaps: list[str]
+    coverage: str
+
+
+def align_window(published_at: str, prices: list[dict], as_of: str, price_end: str | None = None) -> EventWindow:
     """Use only observed bars whose close has occurred by the cutoff.
 
     First reaction bar closes strictly after publication (15:00 rolls forward).
@@ -43,7 +62,7 @@ def align_window(published_at, prices, as_of, price_end=None):
                   key=lambda p: p['trade_date'])
     if len({p['trade_date'] for p in bars}) != len(bars):
         raise ValueError('Expected one price observation per session')
-    result = dict(published_local=publication.isoformat(), anchor_date=None,
+    result: EventWindow = dict(published_local=publication.isoformat(), anchor_date=None,
                   alignment='unavailable', pre_5_bar_change_pct=None,
                   post_close_change_pct={str(n): None for n in (1, 3, 5)},
                   anchor_volume_ratio_to_prior_5=None, observations=[], gaps=[],
@@ -56,9 +75,10 @@ def align_window(published_at, prices, as_of, price_end=None):
         result['gaps'].append('no_prior_bar_cannot_establish_publication_window')
         return result
     anchor, baseline = bars[index], bars[index-1]
-    result.update(anchor_date=anchor['trade_date'], baseline_date=baseline['trade_date'],
-                  alignment='same_day' if anchor['trade_date'] == publication.date().isoformat() else 'next_observed_bar',
-                  calendar_gap_days=(datetime.fromisoformat(anchor['trade_date']).date()-publication.date()).days)
+    result['anchor_date'] = anchor['trade_date']
+    result['baseline_date'] = baseline['trade_date']
+    result['alignment'] = 'same_day' if anchor['trade_date'] == publication.date().isoformat() else 'next_observed_bar'
+    result['calendar_gap_days'] = (datetime.fromisoformat(anchor['trade_date']).date()-publication.date()).days
     if result['alignment'] == 'same_day' and publication.time() >= time(9, 30):
         result['gaps'].append('intraday_publication_pre_news_activity_included')
     used = {index-1, index}
@@ -100,7 +120,7 @@ def news_trends(repo, code, *, start_date, end_date, as_of=None, price_end=None,
     prices = repo.market.records('price', ts_code=code, as_of=cutoff, availability='observed')
     fused = fusion_view(repo, code, as_of=cutoff)
     articles = {a['article_id']: a for a in snapshot['graph']['articles']} if snapshot else {}
-    groups = {}
+    groups: dict[str, dict] = {}
     excluded_duplicates = set()
     review_articles = set()
 

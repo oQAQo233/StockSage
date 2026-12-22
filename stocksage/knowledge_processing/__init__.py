@@ -4,7 +4,7 @@ import json
 import re
 import time
 
-from stocksage.domain import Assertion, DataScope, EntityMention, Event, EvidenceRef, digest, day, json_text, utc
+from stocksage.domain import Assertion, EntityMention, Event, EvidenceRef, digest, day, json_text
 
 
 SCHEMA_VERSION = "events-v2"
@@ -46,7 +46,7 @@ class Processor:
         self.repo, self.model, self.backend = repo, model, backend
 
     def catalog(self, as_of):
-        names = {}
+        names: dict[str, set[str]] = {}
         securities = self.repo.market.records("security", as_of=as_of)
         for row in securities:
             names.setdefault(row["security_name"], set()).add(row["company_id"])
@@ -112,9 +112,10 @@ class Processor:
             linked = [m for m in mentions if m.company_id == event["company_id"] and ref.start <= m.start < m.end <= ref.end]
             if len(linked) != 1 or self.repo.body(doc)[ref.start:linked[0].start].strip(" \t\"“”据：:"):
                 raise ValueError("Event subject is not explicit and unique")
-            if event["event_type"] not in TYPE_CUES or not re.search(TYPE_CUES[event["event_type"]], ref.quote):
+            pattern = TYPE_CUES.get(event["event_type"])
+            trigger = re.search(pattern, ref.quote) if pattern else None
+            if trigger is None:
                 raise ValueError("Event type unsupported by quote")
-            trigger = re.search(TYPE_CUES[event["event_type"]], ref.quote)
             if ref.start + trigger.start() < linked[0].end or re.search(r"[，,；;]", self.repo.body(doc)[linked[0].end:ref.start+trigger.start()]):
                 raise ValueError("Ambiguous event attribution")
             if event["state"] != state_of(ref.quote):
@@ -226,7 +227,7 @@ class Processor:
         previous = previous or {}
         worklist = list(previous.get("pending_documents", self.repo.document_ids(self.repo.time(),scope.start_date,scope.end_date)))
         gaps, results, usage = list(previous.get("issues", [])), list(previous.get("knowledge_ids", [])), 0
-        errors = []
+        errors: list[dict] = []
         pending = list(worklist)
         def progress():
             return dict(status="partial", pending_documents=list(pending), issues=list(gaps), knowledge_ids=list(results),

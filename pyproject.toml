@@ -13,6 +13,7 @@ dependencies = []
 news = ["requests>=2.31", "trafilatura>=2.0", "markitdown>=0.1.0", "feedparser>=6.0", "python-dateutil>=2.8"]
 visualization = ["pyvis>=0.3.2", "networkx>=3.1"]
 kggen = ["kg-gen"]
+dev = ["build>=1", "ruff==0.17.8", "mypy==2.5.0"]
 
 [project.scripts]
 stocksage = "stocksage.__main__:main"
@@ -40,3 +41,29 @@ stocksage = ["web/*.html", "web/*.css", "web/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "validation"]
+
+[tool.ruff]
+target-version = "py310"
+include = ["stocksage/**/*.py", "tests/**/*.py", "validation/**/*.py", "tools/**/*.py", "run.py"]
+extend-exclude = ["knowlegde_merge", "data", "output"]
+force-exclude = true
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B006", "B008"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["stocksage", "tools", "run.py"]
+exclude = '(^|/)(knowlegde_merge|output|data|build|dist)/'
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["stocksage.domain", "stocksage.tushare.models", "stocksage.analysis.forecast", "stocksage.experiment", "stocksage.__main__"]
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["dateutil.*", "feedparser", "kg_gen", "markitdown", "pyvis.*", "requests", "trafilatura"]
+ignore_missing_imports = true

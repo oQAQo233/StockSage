@@ -1,12 +1,11 @@
 """Local three-layer CLI: python -m stocksage.research --help."""
 import argparse
-from dataclasses import replace
 import json
 from pathlib import Path
 
 from stocksage.agent_app import application
-from stocksage.domain import DataScope, encode
-from stocksage.foundation import AppConfig, Repository
+from stocksage.domain import DataScope
+from stocksage.foundation import AppConfig
 from stocksage.foundation.acquisition import import_documents, NewsAdapter
 from stocksage.foundation.jobs import UnknownJob
 from stocksage.foundation.snapshots import verify_snapshot
@@ -164,13 +163,13 @@ def main(argv=None, *, prog=None):
                     parser.error(str(error))
             elif args.command in {"link-graph", "resume-linking", "graph-links"}:
                 from stocksage.knowledge_processing.entity_linking import LinkingAgent, linked_graph
-                agent = LinkingAgent(app.repo, app.model)
+                linker = LinkingAgent(app.repo, app.model)
                 try:
                     if args.command == "link-graph":
-                        run = agent.start(args.graph, documents=args.documents, mode=args.mode, catalog_as_of=args.catalog_as_of)
-                        result = agent.run(run["id"], limit=args.limit)
+                        run = linker.start(args.graph, documents=args.documents, mode=args.mode, catalog_as_of=args.catalog_as_of)
+                        result = linker.run(run["id"], limit=args.limit)
                     elif args.command == "resume-linking":
-                        result = agent.run(args.run_id, limit=args.limit)
+                        result = linker.run(args.run_id, limit=args.limit)
                     else:
                         result = linked_graph(app.repo, args.security, args.as_of or app.repo.time(), run_id=args.run_id,
                             limit=args.limit, start_date=args.start, end_date=args.end)

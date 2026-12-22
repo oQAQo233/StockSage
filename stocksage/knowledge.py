@@ -34,7 +34,7 @@ def to_article(item):
 def link_symbols(item, stocks):
     """精确证券代码/长别名匹配；同名候选不擅自消歧。"""
     text = item["title"] + "\n" + item.get("body", "")
-    names = {}
+    names: dict[str, set[str]] = {}
     for stock in stocks:
         for alias in [stock["company"], *stock.get("aliases", "").split("|")]:
             alias = alias.strip()
@@ -61,7 +61,7 @@ def normalize_news(items):
     """内置双层去重；限制为同一发布日，避免吞掉重复发生的事件。"""
     from .data import timestamp
     ordered = sorted(items, key=lambda item: timestamp(item["available_at"]))
-    groups = {}
+    groups: dict[str, list[models.Article]] = {}
     for item in ordered:
         groups.setdefault(item["published_at"][:10], []).append(to_article(item))
     # 空 URL 的合成样例不能因 URL 相同被误并；正文去重与源项目保持一致。

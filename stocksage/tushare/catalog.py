@@ -21,7 +21,7 @@ def import_securities(manifest, *, db_path="data/knowledge_base/tushare.sqlite3"
         raise ValueError("source 须为非空来源说明（最多500字符）")
     if not isinstance(entries, list) or not 1 <= len(entries) <= 10000:
         raise ValueError("securities 须含1到10000条证券记录")
-    rows = {}
+    rows: dict[str, dict] = {}
     for row in entries:
         if not isinstance(row, dict) or set(row) - {"ts_code", "name", "fullname"} or not {"ts_code", "name"} <= set(row):
             raise ValueError("证券仅接受 ts_code、name 和可选 fullname")

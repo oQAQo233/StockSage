@@ -9,19 +9,19 @@ EXCHANGES = {"SH": "SSE", "SZ": "SZSE", "BJ": "BSE"}
 SHANGHAI = timezone(timedelta(hours=8))
 
 
-def json_text(value):
+def json_text(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
-def digest(value):
+def digest(value: object) -> str:
     return hashlib.sha256(json_text(value).encode("utf-8")).hexdigest()
 
 
-def now():
+def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def day(value):
+def day(value: str | int) -> str:
     text = str(value).strip()
     if re.fullmatch(r"\d{8}", text):
         text = f"{text[:4]}-{text[4:6]}-{text[6:]}"
@@ -31,27 +31,30 @@ def day(value):
     return result.isoformat()
 
 
-def optional_day(value):
-    return day(value) if value not in (None, "", "None") else None
+def optional_day(value: str | int | None) -> str | None:
+    return day(value) if value is not None and value not in ("", "None") else None
 
 
-def api_day(value):
+def api_day(value: str | int) -> str:
     return day(value).replace("-", "")
 
 
-def date_available(value):
+def date_available(value: str) -> datetime:
     """仅有披露日期时取次日零点，不能假定公告当日开盘前已知。"""
     return datetime.combine(date.fromisoformat(day(value)) + timedelta(days=1), time(), SHANGHAI)
 
 
-def instant(value):
+def instant(value: str) -> datetime:
+    # Python 3.10 的 fromisoformat 尚不识别 UTC 后缀 Z。
+    if isinstance(value, str) and value.endswith("Z"):
+        value = value[:-1] + "+00:00"
     parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None:
         raise ValueError("as_of 必须包含时区，例如 2026-11-12T18:00:00+08:00")
     return parsed
 
 
-def symbol(value):
+def symbol(value: str) -> str:
     text = str(value).strip().upper()
     if not re.fullmatch(r"\d{6}\.(SH|SZ|BJ)", text):
         raise ValueError(f"证券代码须显式带交易所后缀：{text!r}，例如 000001.SZ")
@@ -69,7 +72,7 @@ class StockScope:
     code_end: str | None = None
     statuses: tuple[str, ...] = ("L", "D", "P")
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         object.__setattr__(self, "symbols", tuple(dict.fromkeys(symbol(v) for v in self.symbols)))
         for name in ("exchanges", "statuses"):
             object.__setattr__(self, name, tuple(dict.fromkeys(v.upper() for v in getattr(self, name))))
@@ -84,7 +87,7 @@ class StockScope:
         if self.code_start and self.code_end and self.code_start > self.code_end:
             raise ValueError("代码范围起点晚于终点")
 
-    def select(self, rows, start, end):
+    def select(self, rows: list[dict], start: str, end: str) -> list[dict]:
         selected = {}
         for row in rows:
             code = symbol(row["ts_code"])

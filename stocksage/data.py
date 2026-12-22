@@ -51,7 +51,8 @@ def generate_demo(directory):
         dict(symbol="DEMO02", company="青岚能源（虚构）", industry="新能源", aliases="青岚能源|青岚"),
         dict(symbol="DEMO03", company="远川消费（虚构）", industry="消费", aliases="远川消费|远川"),
     ]
-    days, current = [], date(2025, 1, 6)
+    days: list[date] = []
+    current = date(2025, 1, 6)
     while len(days) < 110:
         # 演示日历仅排除周末；真实模式完全采用输入行情中的交易日。
         if current.weekday() < 5:

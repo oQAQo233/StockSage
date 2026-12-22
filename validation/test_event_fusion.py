@@ -119,7 +119,6 @@ class FusionTests(unittest.TestCase):
         catalog[0]['approved_names']=[]
         values=validate_candidates(self.repo,doc,self.raw,catalog,self.current)
         self.assertTrue(values[0]['identity_needs_review'])
-        original=self.fusion._candidates
         self.fusion._candidates=lambda *args:catalog
         self.fusion.run(self.run['id'])
         self.assertEqual(fusion_view(self.repo)['counts']['needs_review'],1)
