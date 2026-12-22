@@ -104,9 +104,9 @@ class LLMExtractor:
         # 只有 Go 网关需要会话头；其它 OpenAI 兼容端点带了也无害，但没必要。
         self._default_session = str(uuid.uuid4()) if "/go/" in self.base_url else ""
         if not self.api_key and "localhost" not in self.base_url and "127.0.0.1" not in self.base_url:
-            raise SystemExit(
+            raise ValueError(
                 "LLM 后端需要 API key。设置 NEWSKG_LLM_API_KEY 后重试；"
-                "没有 key 就先用 --backend rule。"
+                "没有 key 就先用 --knowledge-backend rule。"
             )
 
     def extract(self, article: Article) -> list[Triple]:

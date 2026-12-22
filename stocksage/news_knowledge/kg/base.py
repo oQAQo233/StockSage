@@ -1,26 +1,10 @@
-"""三元组抽取后端的公共接口。
-
-三个后端不是互相替代关系，而是三种成本/质量档位：
-
-  rule   —— 不用模型、不用网络、可复现，用来把管线跑通、做基线；
-  llm    —— 任意 OpenAI 兼容端点，质量最好，按 token 计费；
-  kggen  —— 别人训练/封装好的抽取器，省去自己写 prompt，但引入依赖。
-"""
+"""三元组后端共用的谓词归一化、构造和去重逻辑。"""
 
 from __future__ import annotations
 
 import re
-from typing import Protocol
 
 from ..models import Article, Triple
-
-
-class Extractor(Protocol):
-    name: str
-
-    def extract(self, article: Article) -> list[Triple]:
-        ...
-
 
 # 键统一写成「空格分隔的小写短语」，normalize_predicate 会先把下划线/连字符换成空格再查表。
 # 这张表同时作用于抽取结果和 gold 集——否则 gold 写 based_in、抽取器写 located_in，

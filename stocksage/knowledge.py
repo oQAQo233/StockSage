@@ -6,18 +6,23 @@ import re
 from dataclasses import asdict
 
 from .news_knowledge import dedup, models
-from .news_knowledge.kg import build_extractor
 
 
 def make_extractor(backend):
-    if backend not in {"rule", "llm", "kggen"}:
-        raise ValueError("知识抽取后端须为 rule、llm 或 kggen")
+    # 仅在选择后端后导入，离线规则模式不加载联网依赖。
     try:
-        return build_extractor(backend)
+        if backend == "rule":
+            from .news_knowledge.kg.rule import RuleExtractor
+            return RuleExtractor()
+        if backend == "llm":
+            from .news_knowledge.kg.llm import LLMExtractor
+            return LLMExtractor()
+        if backend == "kggen":
+            from .news_knowledge.kg.kggen import KGGenExtractor
+            return KGGenExtractor()
+        raise ValueError("知识抽取后端须为 rule、llm 或 kggen")
     except ModuleNotFoundError as error:
         raise ValueError(f"{backend} 缺少依赖 {error.name}，请安装对应可选依赖") from error
-    except SystemExit as error:
-        raise ValueError(str(error)) from error
 
 
 def to_article(item):

@@ -23,9 +23,9 @@ class KGGenExtractor:
         try:
             from kg_gen import KGGen
         except ImportError:
-            raise SystemExit(
+            raise ValueError(
                 "KGGen 后端需要先安装：pip install kg-gen\n"
-                "装不动的话，用 --backend rule 或 --backend llm 跑同样的流程，"
+                "装不动的话，用 --knowledge-backend rule 或 --knowledge-backend llm 跑同样的流程，"
                 "三种后端的输出落的是同一张表，可以直接对比。"
             ) from None
 

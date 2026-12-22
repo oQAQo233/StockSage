@@ -46,12 +46,6 @@ def canonicalize_url(url: str) -> str:
     return urlunparse((parts.scheme.lower() or "https", netloc, path, "", urlencode(query), ""))
 
 
-def content_fingerprint(text: str) -> str:
-    """精确指纹：用于判定「同一篇正文」。"""
-    normalized = re.sub(r"\s+", " ", text).strip().lower()
-    return hashlib.sha1(normalized.encode("utf-8", "ignore")).hexdigest()
-
-
 def _tokens(text: str) -> list[str]:
     """分词：拉丁词 + 中文二元字组。
 

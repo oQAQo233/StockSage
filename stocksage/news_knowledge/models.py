@@ -10,8 +10,7 @@
 from __future__ import annotations
 
 import hashlib
-import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
@@ -36,10 +35,6 @@ class ArticleStub:
     license: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
-    @property
-    def key(self) -> str:
-        return sha1_of(self.url)[:16]
-
 
 @dataclass
 class Article:
@@ -61,23 +56,6 @@ class Article:
     markdown_path: str
     fetched_at: str = field(default_factory=now_iso)
 
-    @property
-    def word_count(self) -> int:
-        """词数：拉丁词按空格切，中文按字数计。
-
-        只按空格切会把整段中文数成一个词，千字文只报十几个词，
-        用来筛「正文是否够长」会全线误判。
-        """
-        text = self.body
-        latin = len(re.findall(r"[A-Za-z0-9']+", text))
-        cjk = len(re.findall(r"[\u4e00-\u9fff]", text))
-        return latin + cjk
-
-    def to_row(self) -> dict[str, Any]:
-        d = asdict(self)
-        d["word_count"] = self.word_count
-        return d
-
 
 @dataclass
 class Triple:
@@ -95,6 +73,3 @@ class Triple:
     source: str
     extractor: str
     confidence: float = 1.0
-
-    def as_tuple(self) -> tuple[str, str, str]:
-        return (self.subject, self.predicate, self.object)

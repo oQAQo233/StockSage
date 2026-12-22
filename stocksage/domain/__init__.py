@@ -1,7 +1,7 @@
 """Shared, provider independent contracts. Times are explicit, timezone aware UTC."""
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any
 
 from stocksage.tushare.models import day, digest as digest, instant, json_text, symbol
 
@@ -147,14 +147,6 @@ class DatasetSnapshot:
     gaps: list
     fused_events: list = field(default_factory=list)
     market_raw_hashes: dict[str, str] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class JobResult:
-    job_id: str
-    status: Literal["queued", "running", "success", "partial", "failed"]
-    checkpoint: dict = field(default_factory=dict)
-    gaps: list = field(default_factory=list)
 
 
 @dataclass(frozen=True)

@@ -15,27 +15,6 @@ import re
 from ..models import Article, Triple
 from .base import build_triple, dedupe_triples
 
-# 组织名常见后缀 / 关键词
-ORG_WORDS = {
-    "inc", "corp", "corporation", "ltd", "plc", "ag", "sa", "nv", "gmbh", "llc",
-    "group", "holdings", "bank", "agency", "ministry", "university", "council",
-    "committee", "party", "union", "fund", "capital", "partners", "securities",
-    "airlines", "airways", "motors", "energy", "pharma", "technologies", "systems",
-    "networks", "labs", "institute", "association", "organization", "organisation",
-    "commission", "authority", "department", "bureau", "federation", "exchange",
-}
-
-GPE = {
-    "united states", "china", "japan", "germany", "france", "britain", "uk",
-    "india", "russia", "brazil", "canada", "australia", "italy", "spain",
-    "south korea", "north korea", "saudi arabia", "iran", "israel", "turkey",
-    "mexico", "indonesia", "vietnam", "netherlands", "switzerland", "sweden",
-    "washington", "beijing", "brussels", "london", "tokyo", "paris", "berlin",
-    "new york", "hong kong", "singapore", "taiwan", "ukraine", "europe",
-    "arizona", "california", "texas", "frankfurt", "chicago", "atlanta",
-    "vienna", "amsterdam", "veldhoven", "hsinchu", "phoenix", "san francisco",
-}
-
 STOP_ENT = {
     "the", "a", "an", "this", "that", "these", "those", "it", "he", "she",
     "they", "we", "you", "i", "but", "and", "or", "if", "when", "while",
@@ -221,18 +200,6 @@ def _valid(span: str) -> bool:
     if span.isupper() and len(span) > 6:
         return False
     return bool(re.search(r"[A-Za-z]", span))
-
-
-def guess_type(name: str) -> str:
-    low = name.lower()
-    if low in GPE:
-        return "GPE"
-    words = {w.strip(".,") for w in low.split()}
-    if words & ORG_WORDS:
-        return "ORG"
-    if len(name.split()) >= 2 and name == name.title():
-        return "PERSON"
-    return "ORG"
 
 
 class RuleExtractor:

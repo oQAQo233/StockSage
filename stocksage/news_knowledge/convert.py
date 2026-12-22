@@ -9,9 +9,6 @@
   ✅ 先 trafilatura 抽正文，再 markitdown 转 Markdown
      trafilatura 基于文本密度 + XPath 规则定位正文容器，输出干净的 HTML 片段；
      markitdown 只负责「HTML 片段 → Markdown」这一步，两者各司其职。
-
-markitdown 真正的战场是 PDF / DOCX / PPTX / XLSX 这类异构文件——
-研报、政府公报、财报附件，正是新闻管线常见的补充输入。
 """
 
 from __future__ import annotations
@@ -23,7 +20,7 @@ from datetime import timezone
 
 import trafilatura
 
-from .config import USER_AGENT, RUN, MAX_BODY_CHARS
+from .config import USER_AGENT, REQUEST_TIMEOUT, MAX_BODY_CHARS
 
 
 @dataclass
@@ -47,7 +44,7 @@ def fetch_html(url: str, timeout: int | None = None) -> str:
 
     resp = requests.get(
         url,
-        timeout=timeout or RUN.request_timeout,
+        timeout=timeout or REQUEST_TIMEOUT,
         headers={
             "User-Agent": USER_AGENT,
             "Accept": "text/html,application/xhtml+xml",
@@ -206,16 +203,6 @@ def html_fragment_to_markdown(html: str) -> str:
         return (result.text_content or "").strip()
     except Exception:
         return _naive_html_to_markdown(html)
-
-
-def file_to_markdown(path) -> str:
-    """PDF / DOCX / XLSX 等异构文件统一转 Markdown —— 这才是 markitdown 的主场。"""
-    try:
-        from markitdown import MarkItDown
-
-        return (MarkItDown(enable_plugins=False).convert(str(path)).text_content or "").strip()
-    except Exception as exc:
-        raise RuntimeError(f"markitdown 转换 {path} 失败：{exc}") from exc
 
 
 # --------------------------------------------------------------------------- #

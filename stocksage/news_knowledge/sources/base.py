@@ -7,7 +7,7 @@ from typing import Protocol
 
 import requests
 
-from ..config import USER_AGENT, RUN
+from ..config import USER_AGENT, REQUEST_TIMEOUT
 from ..models import ArticleStub
 
 
@@ -36,7 +36,7 @@ def http_get(
         resp = requests.get(
             url,
             params=params,
-            timeout=timeout or RUN.request_timeout,
+            timeout=timeout or REQUEST_TIMEOUT,
             headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
         )
         if resp.status_code == 429 or resp.status_code >= 500:
@@ -51,7 +51,7 @@ def http_get(
 
 
 class RateLimiter:
-    """按域名限速，最小间隔由 config.POLITE_DELAY 控制。"""
+    """按域名限速，间隔以秒计。"""
 
     def __init__(self, delay: float):
         self.delay = delay

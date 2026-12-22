@@ -38,24 +38,13 @@ def load_dotenv(path: Path) -> int:
 
 load_dotenv(ROOT / ".env")
 
-DATA = Path(__file__).resolve().parent / "assets"
-OUT = ROOT / "output" / "news_knowledge"
-RAW = OUT / "raw"
-MD = DATA / "md"
-FIXTURES = DATA / "fixtures"
-GOLD = DATA / "gold"
-
-DB_PATH = OUT / "kg.sqlite3"
+FIXTURES = Path(__file__).resolve().parent / "assets" / "fixtures"
 
 USER_AGENT = os.getenv(
     "NEWSKG_USER_AGENT",
     "StockSage-coursework/0.1",
 )
 
-#: 抓取时每个域名之间的最小间隔（秒），避免把对方站点打疼
-POLITE_DELAY = float(os.getenv("NEWSKG_POLITE_DELAY", "1.0"))
-
-#: 单篇文章正文最长保留字符数，超出截断（防止 LLM 调用爆 token）
 MAX_BODY_CHARS = int(os.getenv("NEWSKG_MAX_BODY_CHARS", "12000"))
 
 
@@ -72,28 +61,6 @@ class LLMSettings:
     #: 不是密钥。留空则自动生成；换成自建端点时可以设成空字符串关掉。
     session_id: str = os.getenv("NEWSKG_LLM_SESSION_ID", "")
 
-    @property
-    def configured(self) -> bool:
-        return bool(self.api_key)
-
-
-@dataclass
-class RunSettings:
-    max_articles: int = int(os.getenv("NEWSKG_MAX_ARTICLES", "30"))
-    window_days: int = int(os.getenv("NEWSKG_WINDOW_DAYS", "2"))
-    # SimHash 汉明距离只做候选筛选，真正判定要靠 shingle Jaccard 二次确认。
-    # 6 位在短文上足够宽容，误报交给 Jaccard 挡掉。
-    dedup_hamming: int = int(os.getenv("NEWSKG_DEDUP_HAMMING", "6"))
-    # 3 词 shingle 的重叠率下限：转载稿通常 >0.8，同事件不同稿通常 <0.4
-    dedup_jaccard: float = float(os.getenv("NEWSKG_DEDUP_JACCARD", "0.55"))
-    request_timeout: int = int(os.getenv("NEWSKG_REQUEST_TIMEOUT", "25"))
-
 
 LLM = LLMSettings()
-RUN = RunSettings()
-
-
-def ensure_dirs() -> None:
-    """建好所有输出目录；重复调用无副作用。"""
-    for d in (RAW, OUT):
-        d.mkdir(parents=True, exist_ok=True)
+REQUEST_TIMEOUT = int(os.getenv("NEWSKG_REQUEST_TIMEOUT", "25"))
