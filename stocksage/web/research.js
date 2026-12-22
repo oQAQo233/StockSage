@@ -80,7 +80,7 @@ function select(item, reveal=false) {
   const panel = $("detail");
   panel.hidden = !item;
   if (!item) return;
-  const status = item.reviewed == null ? "报告记录" : item.reviewed ? "模型已审核来源事件" : "实体匹配 · 事件未核验";
+  const status = item.reviewed == null ? "报告记录" : item.reviewed ? "模型审核事件" : "新闻实体匹配";
   panel.replaceChildren(el("h2","新闻证据"),el("small",status),el("h3",item.title),
     el("small",item.source+" · "+item.time.slice(0,16).replace("T"," ")),
     el("p","对齐日  "+(item.anchor || "暂无")));

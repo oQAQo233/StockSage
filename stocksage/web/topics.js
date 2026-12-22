@@ -59,13 +59,14 @@ function detail(rows){
   if(!rows.length){panel.hidden=true;return;}
   panel.hidden=false;
   add(panel,"h2",stocks.get(selected).name+" · 关联依据");
-  add(panel,"small","报道命中不等于公司主营该产业。抽取和模型审核结果均需核实。");
+  add(panel,"small","下方列出主题关键词及其出处。报道提及该主题不代表它是公司的主营业务。");
   for(const r of rows.slice().sort((a,b)=>Number(b.aid===article)-Number(a.aid===article)||b.time.localeCompare(a.time))){
     const section=add(panel,"section");
     add(section,"small",r.time.slice(0,16).replace("T"," "));
     add(section,"h3",r.title);
     const evidence=(parent,e)=>{
-      add(parent,"span",e.source+" · "+e.terms.join("、"),"tag");
+      const source=e.source==="抽取关系"?"新闻抽取关系":e.source;
+      add(parent,"span",source+" · "+e.terms.join("、"),"tag");
       add(parent,"blockquote",e.text);
     };
     evidence(section,r.evidence[0]);

@@ -18,6 +18,8 @@ header a{color:#c0d5da}
 #tools{pointer-events:auto}
 #status,#legend{font-size:12px;color:#b4cdd8;padding:10px 13px}
 #status{margin-left:auto}
+#bottom{padding-right:115px}
+.graph-note{flex-basis:100%;color:#bad0db;font-size:12px;line-height:1.5;text-shadow:0 1px 3px #05151e;background:#091923e6;padding:3px 8px;border-radius:6px}
 #top input{margin:0;width:min(300px,40vw)}
 input{background:#0a202c;border:1px solid #395462;color:white;color-scheme:dark}
 input::placeholder{color:#9ab6c4}
@@ -48,6 +50,8 @@ h2{margin:0 0 9px}
  #options:not([hidden])~#panel{visibility:hidden}
 }
 @media(max-width:740px){
+ #bottom{padding-right:0}
+ .graph-note{margin-right:96px;font-size:11px}
  header b{display:block}header span{display:none}header{gap:17px}
  #top,#bottom{left:8px;right:8px;max-width:none}#top{top:9px}#top input{flex:1;min-width:0}
  button{padding:7px}#legend,#status{font-size:11px}#bottom{bottom:7px}#status{padding:5px}

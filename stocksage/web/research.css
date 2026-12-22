@@ -72,6 +72,7 @@ summary{cursor:pointer;font-weight:600}
 .wire text{fill:#385567;font-size:12px}
 #scene :is(.wire,.vertex):is(:hover,:focus,.chosen) rect{stroke:#019085;stroke-width:2.6}
 .wire:is(:hover,:focus,.chosen) path+path{stroke:#019085;stroke-width:2.5}
+.graph-note{display:block;margin-top:10px;line-height:1.6}
 #inspect{font-size:13px;margin-top:12px;border-left:3px solid #36a28f;padding:8px 12px;background:#f6f9fa;overflow-wrap:anywhere}
 #inspect small,.peers small{display:block;margin:5px 0}
 #inspect blockquote{margin:6px 0;border:none;padding:0}

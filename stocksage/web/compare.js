@@ -167,7 +167,7 @@ async function startComparison(){
       const seen=new Set();
       for(const edge of edges){
         add(box,"div",byId.get(edge.a).name+" → "+edge.label+" → "+byId.get(edge.b).name);
-        add(box,"small",edge.kind==="event"?"模型审核 · 未独立核实":edge.kind==="claim"?"机器抽取 · 未核验":"原文提及");
+        add(box,"small",edge.kind==="event"?"模型审核事件":edge.kind==="claim"?"新闻抽取关系":"原文提及");
         for(const ref of edge.evidence){
           if(seen.has(ref.aid)) continue;
           seen.add(ref.aid);

@@ -2,7 +2,7 @@
 const $ = id=>document.getElementById(id);
 const kinds = {stock:"股票",news:"新闻",entity:"实体",event:"事件",source:"来源"};
 const colors = {stock:"#71b6ff",news:"#5bdfbd",entity:"#bca6ff",event:"#ffc16c",source:"#acbeca"};
-const groups = {mention:"报道提及",claim:"抽取关系",event:"模型审核事件",source:"发布来源"};
+const groups = {mention:"报道提及",claim:"新闻抽取关系",event:"模型审核事件",source:"发布来源"};
 const nodes = new Map();
 let edges, visible, links, state, key, active, drag, skipClick=false;
 let routes=[], route;
@@ -255,8 +255,8 @@ function details(){
   if(e){
     make(box,"small",groups[e.kind]+" / 关系证据");
     make(box,"h3",nodes.get(e.a).name+" → "+e.label+" → "+nodes.get(e.b).name);
-    const notes={claim:"机器抽取，未经核验。实体摘录可能只覆盖部分关系。",mention:"提及不代表业务关系。",
-      event:"模型审核的来源主张，未经独立核实。",source:"报道所列来源。"};
+    const notes={claim:"关系从新闻中自动提取，摘录可能只包含部分上下文。",mention:"提及不代表业务关系。",
+      event:"模型根据报道内容复核了事件描述。",source:"报道所列来源。"};
     make(box,"small",notes[e.kind]);
     for(const id of [e.a,e.b]) button(box,"定位 · "+nodes.get(id).name,()=>locate(id));
     e.evidence.forEach((r,i)=>refs.set(i,r));
@@ -561,7 +561,7 @@ function pathPanel(box){
     });
     b.setAttribute("aria-pressed",String(result===route));
   });
-  make(box,"small","共同提及不能证明业务关系。机器抽取与模型审核均需核实。");
+  make(box,"small","共同提及不能证明业务关系。展开路径中的每一步可查看报道依据。");
   route.steps.forEach((e,i)=>{
     const step=make(box,"details","","path-step");
     const arrow=e.a===route.ids[i]?" → ":" ← ";

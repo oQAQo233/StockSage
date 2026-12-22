@@ -21,7 +21,7 @@ function branches(item) {
     }
   }
   for (const t of item.relations) {
-    list.push({type:"抽取关系",name:t.subject+" → "+t.object,sub:"机器抽取 · 未核验",
+    list.push({type:"新闻抽取关系",name:t.subject+" → "+t.object,sub:"新闻抽取关系",
       edge:t.predicate,info:[t.subject,t.predicate,t.object].join("  →  "),quote:t.quote});
   }
   list.push({type:"新闻来源",name:item.source||"未知来源",sub:stamp(item),edge:"报道来源",
@@ -126,7 +126,7 @@ function paint() {
   const svg=svgEl(canvas,"svg",{viewBox:"0 0 720 390","aria-label":"公司、报道与关联证据"});
   const scene=svgEl(svg,"g",{id:"scene"});
   const edges=svgEl(scene,"g",{}), cards=svgEl(scene,"g",{});
-  const colors={"同篇股票":"blue","审核事件":"gold","抽取关系":"purple","新闻来源":"gray"};
+  const colors={"同篇股票":"blue","审核事件":"gold","新闻抽取关系":"purple","新闻来源":"gray"};
   function control(parent,cls,title,action) {
     const g=svgEl(parent,"g",{class:cls,role:"button",tabindex:0,"aria-label":title});
     svgEl(g,"title",{},title);
@@ -202,6 +202,6 @@ function paint() {
       if(step<0) $("pages").append(el("small",(page+1)+" / "+total));
     }
   }
-  $("inspect").append(el("b",selected.title),el("small","蓝色为股票，紫色为未核验抽取，金色为模型审核事件。共同提及不代表业务关系。"));
+  $("inspect").append(el("b",selected.title),el("small","蓝色代表股票，紫色代表新闻抽取关系，金色代表模型审核事件。"));
   transform();
 }

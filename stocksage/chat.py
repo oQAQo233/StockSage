@@ -177,7 +177,7 @@ def retrieve(data, ctx, question):
         if key in seen:
             continue
         seen.add(key)
-        label={"claim":"抽取未核验","event":"事件记录","mention":"报道提及","source":"来源"}[e["kind"]]
+        label={"claim":"新闻抽取关系","event":"事件记录","mention":"报道提及","source":"来源"}[e["kind"]]
         citations.append(dict(relation=f"{names[e['a']][:60]} → {e['label']} → {names[e['b']][:60]}",
             kind=label,title=r["title"][:130],quote=(r.get("quote") or "")[:240],
             href="/research?"+urlencode(dict(code=r["code"],aid=r["aid"]))))
