@@ -1,4 +1,4 @@
-include run.py requirements-news.txt
+include requirements-news.txt
 include configs/example_market.json configs/fresh_energy_20261108.json
 include tests/test_*.py
 include validation/*.py validation/test_*.cjs

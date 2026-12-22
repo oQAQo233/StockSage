@@ -1,5 +1,5 @@
 import unittest
-from stocksage.topics import build_topics, clusters, keyword_hits
+from stocksage.analysis.topics import build_topics, clusters, keyword_hits
 
 
 class TopicTests(unittest.TestCase):

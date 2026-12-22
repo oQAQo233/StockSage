@@ -4,8 +4,8 @@ from http.server import ThreadingHTTPServer
 from threading import Thread
 from urllib.request import urlopen
 
-from stocksage.network import build_network
-from stocksage.server import make_handler
+from stocksage.analysis.network import build_network
+from stocksage.workbench.server import make_handler
 
 
 def report(code, aid, role="subject"):

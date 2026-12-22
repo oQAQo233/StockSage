@@ -17,7 +17,7 @@ from stocksage.data import generate_demo, load_dataset, write_csv
 from stocksage.knowledge import extract_news, link_symbols, make_extractor, normalize_news
 from stocksage.news import collect_news
 from stocksage.pipeline import run_pipeline
-from stocksage.server import make_handler
+from stocksage.workbench.server import make_handler
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "data" / "real_sample"

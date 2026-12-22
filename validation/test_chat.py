@@ -7,10 +7,10 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from stocksage.chat import answer
-from stocksage.network import build_network
-from stocksage.server import make_handler
-from stocksage.sources import normalize
+from stocksage.workbench.chat import answer
+from stocksage.analysis.network import build_network
+from stocksage.workbench.server import make_handler
+from stocksage.workbench.views import normalize
 
 
 class ChatTests(unittest.TestCase):

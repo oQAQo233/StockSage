@@ -4,7 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from stocksage.workbench import load_batches, from_dashboard
+from stocksage.workbench.data import load_batches
+from stocksage.workbench.views import from_dashboard
 from stocksage.pipeline import run_pipeline
 
 

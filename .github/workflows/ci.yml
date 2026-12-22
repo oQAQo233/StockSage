@@ -56,10 +56,10 @@ jobs:
         shell: bash
         run: |
           python -m pip check
-          python run.py --no-server --output-dir output/demo
+          python -m stocksage demo --no-server --output-dir output/demo
           stocksage-graph --report output/demo/report.json --out output/demo/graph.html
       - name: Check Python syntax
-        run: python -m compileall -q stocksage tests validation tools run.py
+        run: python -m compileall -q stocksage tests validation tools
       - name: Run offline regressions
         run: python -m validation.run_all --result output/regression/python.json
       - name: Check regression coverage

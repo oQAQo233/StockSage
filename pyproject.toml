@@ -44,7 +44,7 @@ testpaths = ["tests", "validation"]
 
 [tool.ruff]
 target-version = "py310"
-include = ["stocksage/**/*.py", "tests/**/*.py", "validation/**/*.py", "tools/**/*.py", "run.py"]
+include = ["stocksage/**/*.py", "tests/**/*.py", "validation/**/*.py", "tools/**/*.py"]
 extend-exclude = ["knowlegde_merge", "data", "output"]
 force-exclude = true
 
@@ -53,7 +53,7 @@ select = ["E4", "E7", "E9", "F", "B006", "B008"]
 
 [tool.mypy]
 python_version = "3.10"
-files = ["stocksage", "tools", "run.py"]
+files = ["stocksage", "tools"]
 exclude = '(^|/)(knowlegde_merge|output|data|build|dist)/'
 check_untyped_defs = true
 warn_redundant_casts = true

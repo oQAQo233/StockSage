@@ -16,10 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP = """import runpy,sys
 sys.path.insert(0,sys.argv.pop(1))
-mode,target=sys.argv[1:3]
-sys.argv=[target,*sys.argv[3:]]
-if mode=='path': runpy.run_path(target,run_name='__main__')
-else: runpy.run_module(target,run_name='__main__',alter_sys=True)
+target=sys.argv.pop(1)
+runpy.run_module(target,run_name='__main__',alter_sys=True)
 """
 
 
@@ -59,13 +57,12 @@ def main():
             for name in (dataset, dataset+"_raw", "data/real_sample"):
                 if name == dataset or (ROOT/name).is_dir():
                     shutil.copytree(ROOT/name, stage/name)
-            shutil.copyfile(ROOT/"run.py", stage/"run.py")
             assert not (stage/"knowlegde_merge").exists()
             destination = "output/fresh_energy_20261108"
             for backend in ("rule", "none"):
                 target = destination if backend == "rule" else "output/no_extraction"
                 evidence["checks"].append(run_stage(stage, output, f"pipeline_{backend}",
-                    ["path", "run.py", "--data-dir", dataset, "--output-dir", target,
+                    ["stocksage", "demo", "--data-dir", dataset, "--output-dir", target,
                      "--knowledge-backend", backend, "--no-server"], standard_library=True))
 
             new_report = json.loads((stage/destination/"report.json").read_text(encoding="utf-8"))
@@ -83,10 +80,10 @@ def main():
                 if not all(all(values.values()) for values in comparisons.values()):
                     raise AssertionError("迁移前后的实验数据或数值结果不一致")
             evidence["checks"].append(run_stage(stage, output, "interactive_graph",
-                ["module", "stocksage.visualization", "--report", destination+"/report.json",
+                ["stocksage.visualization", "--report", destination+"/report.json",
                  "--out", destination+"/graph_interactive.html"]))
             evidence["checks"].append(run_stage(stage, output, "regression_tests",
-                ["module", "validation.run_all", "--result", str(output/"regression.json")]))
+                ["validation.run_all", "--result", str(output/"regression.json")]))
             for file in (stage/destination).iterdir():
                 if file.is_file():
                     shutil.copyfile(file, output/file.name)

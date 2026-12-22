@@ -6,10 +6,10 @@ from .pipeline import run_pipeline
 from .workbench.server import serve
 
 
-def main(argv=None, *, prog=None, default_output=Path("output")):
+def main(argv=None, *, prog=None):
     parser = argparse.ArgumentParser(prog=prog, description="StockSage 离线课程演示")
     parser.add_argument("--data-dir", type=Path, help="包含 stocks.csv、prices.csv、news.csv 的目录")
-    parser.add_argument("--output-dir", type=Path, default=default_output)
+    parser.add_argument("--output-dir", type=Path, default=Path("output"))
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-server", action="store_true", help="仅执行分析并导出报告")

@@ -12,23 +12,23 @@ StockSage 用时间对齐的新闻和行情构建知识图谱，生成事件分�
 python -m stocksage demo
 ```
 
-若 Windows 提供的是 Python Launcher，可使用 `py -3 run.py`。也可以运行带解释器检测的启动脚本：
+若 Windows 提供的是 Python Launcher，可使用 `py -3 -m stocksage demo`。也可以运行带解释器检测的启动脚本：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\start_demo.ps1
 ```
 
-在浏览器打开 **http://127.0.0.1:8765**，按 `Ctrl+C` 停止。该地址仅在本机访问。端口被占用时使用 `python run.py --port 8766`。
+在浏览器打开 **http://127.0.0.1:8765**，按 `Ctrl+C` 停止。该地址仅在本机访问。端口被占用时使用 `python -m stocksage demo --port 8766`。
 
 ```powershell
 # 不启动网页，仅运行分析和导出
-python run.py --no-server
+python -m stocksage demo --no-server
 
 # 运行 tests/ 和 validation/ 的 Python 离线回归
 python -m validation.run_all --result output/regression/python.json
 
 # 导入符合约定的自有 CSV；可参考自动生成的 output/demo_data
-python run.py --data-dir ./my_data --output-dir ./output/imported
+python -m stocksage demo --data-dir ./my_data --output-dir ./output/imported
 ```
 
 [回归基线与离线样本](docs/regression.md)列出了前端检查命令、可选依赖、真实快照和预期跳过项。
@@ -50,7 +50,7 @@ python run.py --data-dir ./my_data --output-dir ./output/imported
 | `stocksage collect --help` | 查看固定样本采集和快照重放参数 |
 | `stocksage collect-fresh --help` | 查看按配置采集和快照重放参数 |
 
-`stocksage demo` 默认写入当前目录下的 `output/`。`python run.py` 保留脚本所在目录下的默认输出位置。原有模块命令、`stocksage-graph`、`stocksage-research`、`stocksage-tushare` 仍可使用。安装后从其他目录启动工作台时，请用 `--sources` 指定自己的清单路径。
+`stocksage demo` 默认写入当前目录下的 `output/`。原有模块命令、`stocksage-graph`、`stocksage-research`、`stocksage-tushare` 仍可使用。安装后从其他目录启动工作台时，请用 `--sources` 指定自己的清单路径。
 
 ## 保存和复现实验
 
@@ -87,7 +87,7 @@ python -m build
 python tools/verify_wheel.py
 ```
 
-验收脚本核对网页和新闻资源，在临时虚拟环境中安装 wheel，执行 `pip check`，验证统一入口、旧命令、离线仪表盘和本地模拟研究任务。根目录的 `run.py` 和 `configs/` 用于源码运行。
+验收脚本核对网页和新闻资源，在临时虚拟环境中安装 wheel，执行 `pip check`，验证统一入口、旧命令、离线仪表盘和本地模拟研究任务。根目录的 `configs/` 用于源码运行。
 
 ## 使用本地知识库
 

@@ -1,1 +1,1 @@
-"""Reviewable architecture acceptance tests (legacy tests/ is locally ignored)."""
+"""Offline integration and architecture tests."""

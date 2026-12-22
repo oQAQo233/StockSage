@@ -13,10 +13,10 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from stocksage.data import PRICE_FIELDS, generate_demo, load_dataset, timestamp, write_csv
-from stocksage.forecast import evaluate
+from stocksage.analysis.forecast import evaluate
 from stocksage.fusion import align_news, build_features
 from stocksage.pipeline import run_pipeline
-from stocksage.server import make_handler
+from stocksage.workbench.server import make_handler
 
 
 def article(identifier, available):
@@ -189,7 +189,7 @@ class PipelineTests(unittest.TestCase):
                     self.assertEqual(response.status, 200)
                     self.assertTrue(response.read())
                     self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
-            for path in ("/api/dashboard?symbol=UNKNOWN", "/../run.py", "/run.py"):
+            for path in ("/api/dashboard?symbol=UNKNOWN", "/../pyproject.toml", "/pyproject.toml"):
                 with self.assertRaises(HTTPError) as context:
                     urlopen(base + path, timeout=5)
                 self.assertEqual(context.exception.code, 404)

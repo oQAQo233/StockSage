@@ -24,10 +24,16 @@ if (-not $Python) {
 }
 & $Python @pythonArgs -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)'
 if ($LASTEXITCODE -ne 0) { throw 'Python 3.10+ is required.' }
-$runArgs = @((Join-Path $PSScriptRoot 'run.py'), '--port', "$Port")
+$runArgs = @('-m', 'stocksage', 'demo', '--port', "$Port")
 $runArgs += @('--knowledge-backend', $KnowledgeBackend, '--news-source', $NewsSource, '--news-time-mode', $NewsTimeMode, '--news-limit', "$NewsLimit")
-if ($NewsSnapshot) { $runArgs += @('--news-snapshot', $NewsSnapshot) }
-if ($DataDir) { $runArgs += @('--data-dir', $DataDir) }
+if ($NewsSnapshot) { $runArgs += @('--news-snapshot', $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($NewsSnapshot)) }
+if ($DataDir) { $runArgs += @('--data-dir', $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DataDir)) }
 if ($NoServer) { $runArgs += '--no-server' }
-& $Python @pythonArgs @runArgs
-exit $LASTEXITCODE
+if (Test-Path -LiteralPath $Python -PathType Leaf) { $Python = (Resolve-Path -LiteralPath $Python).Path }
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    & $Python @pythonArgs @runArgs
+    exit $LASTEXITCODE
+} finally {
+    Pop-Location
+}

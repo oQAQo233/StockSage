@@ -7,9 +7,10 @@ from urllib.request import urlopen
 from urllib.error import HTTPError
 import unittest
 
-from stocksage.server import make_handler
-from stocksage.sources import Sources, normalize
-from stocksage.impact import analyze
+from stocksage.workbench.server import make_handler
+from stocksage.workbench.sources import Sources
+from stocksage.workbench.views import normalize
+from stocksage.analysis.impact import analyze
 
 
 class DynamicData(unittest.TestCase):
