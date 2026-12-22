@@ -118,7 +118,7 @@ def news_trends(repo, code, *, start_date, end_date, as_of=None, price_end=None,
         raise ValueError('Ordered news dates and price_end >= news end are required')
     cutoff, run, snapshot, links = load_linking_snapshot(repo, as_of, run_id)
     prices = repo.market.records('price', ts_code=code, as_of=cutoff, availability='observed')
-    fused = fusion_view(repo, code, as_of=cutoff)
+    fused = fusion_view(repo, code, as_of=cutoff, linking_run_id=run["run_id"] if run else run_id)
     articles = {a['article_id']: a for a in snapshot['graph']['articles']} if snapshot else {}
     groups: dict[str, dict] = {}
     excluded_duplicates = set()

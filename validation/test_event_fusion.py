@@ -60,6 +60,20 @@ class FusionTests(unittest.TestCase):
         catalog=self.fusion._candidates(inputs,'aaaaaaaa',self.body)
         return inputs,doc,catalog
 
+    def test_update_inherits_only_unchanged_article_events(self):
+        from stocksage.update_news import activate
+
+        self.setup_fusion()
+        self.fusion.run(self.run["id"])
+        self.article(aid="bbbbbbbb")
+        activate(self.repo, self.finish(incremental=True))
+        self.assertEqual(len(fusion_view(self.repo)["accepted"]), 1)
+        (self.docs/"aaaaaaaa.md").write_text("测试甲发布更正公告。", encoding="utf8")
+        activate(self.repo, self.finish(incremental=True))
+        self.assertFalse(fusion_view(self.repo)["accepted"])
+        activate(self.repo, self.linking, explicit=True)
+        self.assertEqual(len(fusion_view(self.repo)["accepted"]), 1)
+
     def test_sentence_prefix_investor_role_and_total_amount(self):
         self.setup_fusion()
         result=self.fusion.run(self.run['id'])

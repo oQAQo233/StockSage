@@ -7,6 +7,7 @@ import sys
 COMMANDS = {
     "demo": ("demo", "运行离线分析与仪表盘"),
     "experiment": ("experiment", "冻结、校验和重放离线分析实验"),
+    "update-news": ("update_news", "增量关联新闻、查看版本与切换知识库"),
     "workbench": ("workbench.__main__", "启动研究工作台"),
     "research": ("research", "管理研究任务和报告"),
     "graph": ("visualization", "生成交互式图谱"),

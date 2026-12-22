@@ -30,6 +30,7 @@ def verify(wheel):
         run("python", "-m", "pip", "install", "--no-index", wheel.resolve())
         run("python", "-m", "pip", "check")
         run("stocksage", "workbench", "--help")
+        run("stocksage", "update-news", "--help")
         run("stocksage", "demo", "--no-server", "--output-dir", "dashboard")
         run("stocksage", "experiment", "run", "--data-dir", "dashboard/demo_data", "--output-dir", "baseline")
         run("stocksage", "experiment", "replay", "baseline", "--output-dir", "replay")

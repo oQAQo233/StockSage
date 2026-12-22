@@ -12,7 +12,7 @@ import time
 
 from stocksage.domain import EvidenceRef, day, digest, json_text, symbol, utc
 from stocksage.knowledge_processing.discovery import load_linking_snapshot
-from stocksage.knowledge_processing.entity_linking import LinkingAgent
+from stocksage.knowledge_processing.entity_linking import LinkingAgent, select_link_run
 
 
 VERSION = 'evidence-fusion-v1'
@@ -374,7 +374,34 @@ class FusionAgent:
         return run
 
 
-def fusion_view(repo, code=None, *, run_id=None, as_of=None, start_date=None, end_date=None):
+def _visible_documents(db, cutoff, run_id, linking_run_id):
+    if run_id:
+        # An explicit fusion batch is a historical audit query.
+        return [json.loads(r[0]) for r in db.execute(
+            "SELECT payload FROM ss_fusion_documents WHERE processed_at<=? AND run_id=? ORDER BY processed_at,id",
+            (cutoff, run_id))]
+    run = select_link_run(db, cutoff, linking_run_id)
+    # Inherit only events on articles unchanged across every intervening release.
+    excluded: set[str] = set()
+    rows = []
+    while run:
+        for raw, in db.execute("""SELECT d.payload FROM ss_fusion_documents d
+                JOIN ss_fusion_runs f ON f.id=d.run_id
+                WHERE d.processed_at<=? AND json_extract(f.payload,'$.linking_run_id')=?""",
+                (cutoff, run["id"])):
+            row = json.loads(raw)
+            if row["article_id"] not in excluded:
+                rows.append(row)
+        changes = run.get("changes")
+        if not changes or not changes["compatible"]:
+            break
+        for key in ("modified", "removed", "added"):
+            excluded.update(changes[key])
+        run = select_link_run(db, cutoff, run["parent"])
+    return sorted(rows, key=lambda row: (row["processed_at"], row["id"]))
+
+
+def fusion_view(repo, code=None, *, run_id=None, as_of=None, start_date=None, end_date=None, linking_run_id=None):
     cutoff=utc(as_of or repo.time())
     code=symbol(code) if code else None
     start=day(start_date) if start_date else None
@@ -382,12 +409,7 @@ def fusion_view(repo, code=None, *, run_id=None, as_of=None, start_date=None, en
     if start and end and start>end:
         raise ValueError('Invalid date interval')
     with repo.transaction() as db:
-        sql='SELECT payload FROM ss_fusion_documents WHERE processed_at<=?'
-        params=[cutoff]
-        if run_id:
-            sql+=' AND run_id=?'
-            params.append(run_id)
-        rows=[json.loads(r[0]) for r in db.execute(sql+' ORDER BY processed_at,id',params)]
+        rows = _visible_documents(db, cutoff, run_id, linking_run_id)
     # Latest completed extraction per document at this cutoff; earlier versions
     # remain queryable by run_id, and a failed new attempt hides no older result.
     latest={}

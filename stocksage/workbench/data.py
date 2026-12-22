@@ -52,25 +52,31 @@ def database_snapshot(path, artifacts=None):
         with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(copied)) as dst:
             src.backup(dst)
         repo = Repository(AppConfig(database=copied,artifacts=artifacts.resolve()))
-        cutoff, run, snapshot, rows = load_linking_snapshot(repo)
-        if not run or run["run_status"] != "complete":
-            raise ValueError("Linking incomplete")
-        names = {r["ts_code"]:r["security_name"] for r in repo.market.records("security",as_of=cutoff)}
-        bars = defaultdict(list)
-        for p in repo.market.records("price",as_of=cutoff):
-            bars[p["ts_code"]].append([p["trade_date"],p["close"],p["volume_shares"]])
-        articles = {a["article_id"]:a for a in snapshot["graph"]["articles"] if not a.get("duplicate_of")}
+        return research_view(repo)
 
-        def visible(row):
-            return row["article_id"] in articles and row.get("published_at")
 
-        links = [r for r in rows if r["status"] == "matched" and r["evidence"] and r["ts_codes"] and visible(r)]
-        events = [e for e in fusion_view(repo, as_of=cutoff)["accepted"]
-                  if any(p.get("ts_code") for p in e["participants"]) and visible(e)]
-        for row in links:
-            repo.evidence(row["evidence"], cutoff)
-        for event in events:
-            for ref in event["evidence"]:
-                repo.evidence(ref, cutoff)
+def research_view(repo, run_id=None):
+    cutoff, run, snapshot, rows = load_linking_snapshot(repo, run_id=run_id)
+    if not run or run["run_status"] != "complete":
+        raise ValueError("Linking incomplete")
+    names = {r["ts_code"]:r["security_name"] for r in repo.market.records("security",as_of=cutoff)}
+    bars = defaultdict(list)
+    for p in repo.market.records("price",as_of=cutoff):
+        bars[p["ts_code"]].append([p["trade_date"],p["close"],p["volume_shares"]])
+    articles = {a["article_id"]:a for a in snapshot["graph"]["articles"] if not a.get("duplicate_of")}
 
-    return from_knowledge(cutoff, names, bars, articles, links, events)
+    def visible(row):
+        return row["article_id"] in articles and row.get("published_at")
+
+    links = [r for r in rows if r["status"] == "matched" and r["evidence"] and r["ts_codes"] and visible(r)]
+    events = [e for e in fusion_view(repo, as_of=cutoff, linking_run_id=run["run_id"])["accepted"]
+              if any(p.get("ts_code") for p in e["participants"]) and visible(e)]
+    for row in links:
+        repo.evidence(row["evidence"], cutoff)
+    for event in events:
+        for ref in event["evidence"]:
+            repo.evidence(ref, cutoff)
+
+    data = from_knowledge(cutoff, names, bars, articles, links, events)
+    data["news_version"] = run["run_id"]
+    return data
