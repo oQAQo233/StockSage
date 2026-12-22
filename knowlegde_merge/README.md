@@ -349,3 +349,22 @@ $env:PYTHONPATH="src;.kgvenv"
 
 ---
 
+## 8. Schema.org 重映射（可选，不改原库）
+
+`src/newskg/remap/` 是独立的、可重复执行的重映射程序：输入原 `out/kg.sqlite3`，
+输出到 `out/schema_remap/remap.sqlite3` 以及 CSV/`report.md`，不改动原知识图谱。
+实体按 Schema.org 的 21 个类重标；关系按 Schema.org 的 14 个静态属性和 12 个
+Action 类重标，动作关系生成动作节点及 Schema.org 角色边；属性/别名/时间和
+无法解释的关系单独记录为 attribute/other，不硬造本地动作类。
+
+```powershell
+$env:PYTHONPATH="src"
+.\.venv\Scripts\python.exe -m newskg.remap.cli init
+.\.venv\Scripts\python.exe -m newskg.remap.cli run --stage all --entity-batch 24 --relation-batch 16 --workers 4
+.\.venv\Scripts\python.exe -m newskg.remap.cli stats
+```
+
+重复执行同一命令会跳过已标注项并复用 LLM 缓存；完整说明、模型配置和产物位置见
+[`docs/schema_remap.md`](docs/schema_remap.md)。
+
+---
