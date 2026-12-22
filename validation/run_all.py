@@ -1,4 +1,4 @@
-"""One offline regression command, including existing locally ignored legacy tests."""
+"""Run offline Python regressions from both tests/ and validation/."""
 from pathlib import Path
 import argparse
 from datetime import datetime, timezone
