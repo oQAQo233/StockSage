@@ -89,6 +89,23 @@ class EntityLinkingTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(self.graph.read_bytes()).hexdigest(),original)
         self.assertEqual(linked_graph(self.repo,"000001.SZ",self.current)["matched_total"],1)
 
+    def test_workbench_reads_verified_links_without_modifying_database(self):
+        from stocksage.workbench.data import database_snapshot
+
+        self.seed()
+        self.article()
+        self.finish()
+        before = self.config.database.read_bytes()
+        with patch.object(Repository, "time", return_value=self.current):
+            data = database_snapshot(self.config.database, self.config.artifacts)
+        self.assertEqual(self.config.database.read_bytes(), before)
+        self.assertEqual(data["as_of"], self.current)
+        stock, = data["stocks"]
+        self.assertEqual(stock["code"], "000001.SZ")
+        article, = stock["news"]
+        self.assertEqual(article["ids"], ["aaaaaaaa"])
+        self.assertIn(article["relations"][0]["quote"], article["quotes"])
+
     def test_empty_catalog_blocks_then_new_catalog_creates_new_run(self):
         self.article()
         run = self.finish()

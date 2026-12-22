@@ -58,7 +58,8 @@ def _in_dates(value, cutoff, start, end, *, allow_undated=False):
     return published <= cutoff and (not start or local_day >= start) and (not end or local_day <= end)
 
 
-def _load(repo, as_of, run_id):
+def load_linking_snapshot(repo, as_of=None, run_id=None):
+    """Load the linking run, frozen input and rows visible at the requested cutoff."""
     cutoff = utc(as_of or repo.time())
     with repo.transaction() as db:
         if run_id:
@@ -143,7 +144,7 @@ def discover_stocks(repo, query=None, *, article_id=None, as_of=None, run_id=Non
     if type(include_co_mentions) is not bool:
         raise ValueError("include_co_mentions must be boolean")
     start, end = _bounds(start_date, end_date, limit, offset)
-    cutoff, metadata, snapshot, rows = _load(repo, as_of, run_id)
+    cutoff, metadata, snapshot, rows = load_linking_snapshot(repo, as_of, run_id)
     result = dict(query=query, article_id=article_id, start_date=start, end_date=end, as_of=cutoff,
         run=metadata, stocks=[], stock_total=0, review=[], review_total=0, article_total=0,
         offset=offset, limit=limit, evidence_limit=evidence_limit, notes=NOTES,
@@ -177,7 +178,7 @@ def discover_stocks(repo, query=None, *, article_id=None, as_of=None, run_id=Non
     for code,hits in groups.items():
         hits.sort(key=lambda h:(KINDS[h["association"]],h["article_id"],h["link_id"]))
         # Show distinct articles first; multiple senses in one article are not extra news.
-        distinct = {}
+        distinct: dict[str, dict] = {}
         for hit in hits:
             distinct.setdefault(hit["article_id"],hit)
         stocks.append(dict(ts_code=code, security_name=names.get(code), strongest_association=hits[0]["association"],
@@ -199,7 +200,7 @@ def review_links(repo, *, statuses=("needs_review", "ambiguous"), query=None, as
         raise ValueError("Unknown or empty link status filter")
     query = _query(query)
     start,end = _bounds(start_date,end_date,limit,offset)
-    cutoff,metadata,snapshot,rows = _load(repo,as_of,run_id)
+    cutoff,metadata,snapshot,rows = load_linking_snapshot(repo,as_of,run_id)
     result = dict(run=metadata,as_of=cutoff,statuses=list(statuses),items=[],total=0,offset=offset,limit=limit,
         note="Read-only inspection. No candidate is approved or rejected by viewing this queue.")
     if snapshot is None:

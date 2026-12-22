@@ -15,6 +15,7 @@ visualization = ["pyvis>=0.3.2", "networkx>=3.1"]
 kggen = ["kg-gen"]
 
 [project.scripts]
+stocksage = "stocksage.__main__:main"
 stocksage-graph = "stocksage.visualization:main"
 stocksage-tushare = "stocksage.tushare.__main__:main"
 stocksage-research = "stocksage.research:cli"

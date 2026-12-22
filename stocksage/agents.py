@@ -1,6 +1,6 @@
 """确定性角色服务：展示智能体边界；后续可替换为 LLM + 工具调用。"""
 from .data import generate_demo, load_dataset, timestamp
-from .forecast import evaluate
+from .analysis.forecast import evaluate
 from .fusion import FEATURE_NAMES, align_news, build_features
 from .graph import build_graph
 from .knowledge import extract_news, normalize_news, summarize

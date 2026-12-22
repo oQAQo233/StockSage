@@ -51,7 +51,7 @@
 }
 ```
 
-bars 每行依次为日期、未复权收盘价、成交股数。日期不可重复，时间戳应包含时区。as_of 可省略，默认首次读取时的当前时间。JSON 表示后台提供的可见快照，不验证历史导入时间。每个股票下放其关联新闻，跨公司同一篇报道使用相同的 id、标题及发布时间。可选 relations 为包含 subject、predicate、object、quote 的关系列表，role 指明证券对应 subject 或 object。可选 events 包含 id、kind、summary 和 participants，每个参与方包含 name、role、code、quote，无证券代码时填 null。更换主题领域后可扩展 stocksage/topics.py 中的主题词表。
+bars 每行依次为日期、未复权收盘价、成交股数。日期不可重复，时间戳应包含时区。as_of 可省略，默认首次读取时的当前时间。JSON 表示后台提供的可见快照，不验证历史导入时间。每个股票下放其关联新闻，跨公司同一篇报道使用相同的 id、标题及发布时间。可选 relations 为包含 subject、predicate、object、quote 的关系列表，role 指明证券对应 subject 或 object。可选 events 包含 id、kind、summary 和 participants，每个参与方包含 name、role、code、quote，无证券代码时填 null。更换主题领域后可扩展 stocksage/analysis/topics.py 中的主题词表。
 
 ## 解释结果
 

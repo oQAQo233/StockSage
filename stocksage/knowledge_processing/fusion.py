@@ -11,7 +11,7 @@ import re
 import time
 
 from stocksage.domain import EvidenceRef, day, digest, json_text, symbol, utc
-from stocksage.knowledge_processing.discovery import _load
+from stocksage.knowledge_processing.discovery import load_linking_snapshot
 from stocksage.knowledge_processing.entity_linking import LinkingAgent
 
 
@@ -165,7 +165,7 @@ class FusionAgent:
         caps = self.model.capabilities()
         if not caps['configured'] or not (caps['tool_calling'] or caps['json_output']):
             raise ValueError('Fusion requires a configured model with native tools or JSON output')
-        cutoff, metadata, snapshot, links = _load(self.repo,None,linking_run_id)
+        cutoff, metadata, snapshot, links = load_linking_snapshot(self.repo,None,linking_run_id)
         if snapshot is None:
             raise ValueError('Linking snapshot required')
         available = {a['article_id'] for a in snapshot['graph']['articles'] if not a.get('duplicate_of')

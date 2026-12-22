@@ -8,7 +8,7 @@ from datetime import datetime, time
 
 from stocksage.domain import day, digest, json_text, symbol, utc
 from stocksage.tushare.models import SHANGHAI
-from .discovery import _in_dates, _load
+from .discovery import _in_dates, load_linking_snapshot
 from .fusion import FusionAgent, array, choice, fusion_view, obj, string
 
 
@@ -96,7 +96,7 @@ def news_trends(repo, code, *, start_date, end_date, as_of=None, price_end=None,
     price_end = day(price_end or end)
     if start > end or price_end < end:
         raise ValueError('Ordered news dates and price_end >= news end are required')
-    cutoff, run, snapshot, links = _load(repo, as_of, run_id)
+    cutoff, run, snapshot, links = load_linking_snapshot(repo, as_of, run_id)
     prices = repo.market.records('price', ts_code=code, as_of=cutoff, availability='observed')
     fused = fusion_view(repo, code, as_of=cutoff)
     articles = {a['article_id']: a for a in snapshot['graph']['articles']} if snapshot else {}

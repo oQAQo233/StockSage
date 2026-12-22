@@ -225,11 +225,11 @@ def normalize(raw_dir, directory):
     load_dataset(directory)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True, help="新的规范数据目录；已有数据不会被覆盖")
     parser.add_argument("--replay", type=Path, help="已有 raw 快照目录；提供时完全不访问网络")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.replay:
             normalize(args.replay, args.output_dir)

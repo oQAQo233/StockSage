@@ -119,8 +119,8 @@ def render_graph(graph, out):
     return out
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="把知识图谱渲染成交互式 HTML")
+def main(argv=None, *, prog=None) -> int:
+    ap = argparse.ArgumentParser(prog=prog, description="把知识图谱渲染成交互式 HTML")
     inputs = ap.add_mutually_exclusive_group()
     inputs.add_argument("--db", help="原 newskg 或主项目 SQLite 数据库")
     inputs.add_argument("--report", type=Path, help="主项目 report.json（含已对齐的股票图谱）")
@@ -129,7 +129,7 @@ def main() -> int:
     ap.add_argument("--out", default="output/graph.html", help="输出的 HTML 路径")
     ap.add_argument("--limit", type=int, default=300, help="最多画多少条边（太多会卡）")
     ap.add_argument("--min-degree", type=int, default=1, help="只画度数 >= N 的节点")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     try:
         graph = select_graph(load_graph(args.report,args.db,args.symbol,args.extractor),args.limit,args.min_degree,args.extractor)

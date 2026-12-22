@@ -29,6 +29,8 @@ def verify(wheel):
 
         run("python", "-m", "pip", "install", "--no-index", wheel.resolve())
         run("python", "-m", "pip", "check")
+        run("stocksage", "workbench", "--help")
+        run("stocksage", "demo", "--no-server", "--output-dir", "dashboard")
         run("stocksage-graph", "--help")
         run("stocksage-tushare", "--help")
         run("stocksage-research", "demo", "--output", "demo")

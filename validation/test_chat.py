@@ -75,7 +75,7 @@ class ChatTests(unittest.TestCase):
             self.assertIn("本地查询", result["mode"])
             self.assertIn("1.029", result["answer"])
 
-    @patch("stocksage.chat.configured_model")
+    @patch("stocksage.workbench.chat.configured_model")
     def test_post(self, configured_model):
         model = configured_model.return_value
         model.return_value = "模拟回答 [1]"

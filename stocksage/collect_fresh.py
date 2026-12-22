@@ -203,13 +203,13 @@ def normalize(raw_dir, directory, mode):
     return directory
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--replay", type=Path, help="只从本次采集的 raw 清单重建")
     parser.add_argument("--availability-mode", choices=("observed","historical_assumption"), default="observed")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.replay:
             raw_dir = args.replay

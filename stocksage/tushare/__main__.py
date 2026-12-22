@@ -10,8 +10,8 @@ def _parts(value):
     return tuple(p.strip() for p in (value or "").split(",") if p.strip())
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="Tushare 市场数据采集与本地知识查询（Token 从环境变量/.env 读取）")
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description="Tushare 市场数据采集与本地知识查询（Token 从环境变量/.env 读取）")
     commands = parser.add_subparsers(dest="command", required=True)
     collect = commands.add_parser("collect", help="按范围采集主数据、行情、股东和公司行动")
     collect.add_argument("--symbols", help="带后缀代码，逗号分隔，例如 000001.SZ,600000.SH")
