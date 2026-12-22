@@ -10,7 +10,7 @@ from stocksage.__main__ import main
 
 class CommandTests(unittest.TestCase):
     def test_command_help(self):
-        for command in ("demo", "workbench", "research", "graph", "tushare", "collect", "collect-fresh"):
+        for command in ("demo", "experiment", "workbench", "research", "graph", "tushare", "collect", "collect-fresh"):
             with self.subTest(command=command), redirect_stdout(StringIO()) as output:
                 with self.assertRaises(SystemExit) as result:
                     main([command, "--help"])

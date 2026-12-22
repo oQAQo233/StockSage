@@ -146,6 +146,7 @@ class DatasetSnapshot:
     market_observations: list
     gaps: list
     fused_events: list = field(default_factory=list)
+    market_raw_hashes: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
-"""在不含原子项目的隔离副本中执行实验、可视化和全部回归测试。
+"""在不含新闻上游项目的隔离副本中执行历史对照、可视化和 Python 回归。
 
 用法：.venv/Scripts/python.exe tools/verify_standalone.py
-默认使用当前新能源真实快照，全程不需要外网；不移动或删除原目录。
+使用 2026-11-08 新能源冻结样本，全程不需要外网；不移动或删除原目录。
 """
 import argparse
 import hashlib
@@ -28,7 +28,7 @@ def run_stage(stage, output, name, args, *, standard_library=False):
     command = [sys.executable, *flags, "-c", BOOTSTRAP, str(stage), *args]
     print(f"Running {name} (no original subproject)...", flush=True)
     result = subprocess.run(command, cwd=stage, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            encoding="utf-8", errors="replace", timeout=180,
+                            encoding="utf-8", errors="replace", timeout=600,
                             env={**__import__('os').environ, "PYTHONIOENCODING": "utf-8"})
     (output/f"{name}.log").write_text(result.stdout, encoding="utf-8")
     if result.returncode:
@@ -39,21 +39,28 @@ def run_stage(stage, output, name, args, *, standard_library=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=ROOT/"output/standalone_validation_20261108")
+    parser.add_argument("--output-dir", type=Path, help="新建的验收目录，默认使用 UTC 时间命名")
     args = parser.parse_args()
-    output = args.output_dir.resolve()
-    output.mkdir(parents=True, exist_ok=True)
-    evidence = dict(created_at=datetime.now(timezone.utc).isoformat(), status="running",
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    output = (args.output_dir or ROOT/"output"/f"standalone_validation_{stamp}").resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    evidence: dict = dict(created_at=datetime.now(timezone.utc).isoformat(), status="running",
                     original_subproject_present_in_copy=False, checks=[])
     manifest = output/"verification.json"
     try:
         with tempfile.TemporaryDirectory(prefix="stocksage-standalone-") as folder:
             stage = Path(folder)
-            for name in ("stocksage", "tests", "configs", "data"):
+            for name in ("stocksage", "tests", "validation"):
                 shutil.copytree(ROOT/name, stage/name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            (stage/"configs").mkdir()
+            for name in ("example_market.json", "fresh_energy_20261108.json"):
+                shutil.copyfile(ROOT/"configs"/name, stage/"configs"/name)
+            dataset = "data/fresh_energy_20261108"
+            for name in (dataset, dataset+"_raw", "data/real_sample"):
+                if name == dataset or (ROOT/name).is_dir():
+                    shutil.copytree(ROOT/name, stage/name)
             shutil.copyfile(ROOT/"run.py", stage/"run.py")
             assert not (stage/"knowlegde_merge").exists()
-            dataset = "data/fresh_energy_20261108"
             destination = "output/fresh_energy_20261108"
             for backend in ("rule", "none"):
                 target = destination if backend == "rule" else "output/no_extraction"
@@ -79,7 +86,7 @@ def main():
                 ["module", "stocksage.visualization", "--report", destination+"/report.json",
                  "--out", destination+"/graph_interactive.html"]))
             evidence["checks"].append(run_stage(stage, output, "regression_tests",
-                ["module", "unittest", "discover", "-s", "tests", "-v"]))
+                ["module", "validation.run_all", "--result", str(output/"regression.json")]))
             for file in (stage/destination).iterdir():
                 if file.is_file():
                     shutil.copyfile(file, output/file.name)

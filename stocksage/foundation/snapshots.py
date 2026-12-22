@@ -1,6 +1,8 @@
 """Content-addressed manifests retain the exact versions used by a report."""
 from dataclasses import asdict
+import hashlib
 import json
+from pathlib import Path
 
 from stocksage.domain import DatasetSnapshot, digest, encode, json_text
 
@@ -16,6 +18,7 @@ def create_snapshot(repo, scope, gaps=()):
                                                {e["document_version"] for e in fused.values()})]
     events = [e for r in knowledge.values() for e in r["events"] if e["company_id"] in {"issuer:"+c for c in scope.symbols}]
     market = []
+    request_ids = set()
     for kind in ("security", "company", "alias", "price", "adjustment", "shareholding", "action", "relation", "calendar"):
         codes = (None,) if kind == "calendar" else scope.symbols
         for code in codes:
@@ -24,9 +27,15 @@ def create_snapshot(repo, scope, gaps=()):
                     continue
                 if kind == "calendar" and not scope.start_date <= row["date"] <= scope.end_date:
                     continue
-                market.append(dict(kind=kind, observation_id=row["_provenance"]["observation_id"]))
-    content = dict(scope=encode(scope), documents=documents, events=events, fused_events=list(fused.values()),
-                   market_observations=market, gaps=list(gaps))
+                source = row["_provenance"]
+                request_ids.add(source["request_id"])
+                market.append(dict(kind=kind, observation_id=source["observation_id"],
+                                   observed_at=source["observed_at"]))
+    # Bind each raw response once, regardless of how many observations it produced.
+    with repo.transaction() as db:
+        raw_hashes = {rid: _request(db, rid)["sha256"] for rid in sorted(request_ids)}
+    content: dict = dict(scope=encode(scope), documents=documents, events=events, fused_events=list(fused.values()),
+                   market_observations=market, market_raw_hashes=raw_hashes, gaps=list(gaps))
     sid = digest(content)
     snapshot = asdict(DatasetSnapshot(sid, created_at=repo.time(), **content))
     with repo.transaction() as db:
@@ -39,6 +48,13 @@ def create_snapshot(repo, scope, gaps=()):
     return snapshot
 
 
+def _request(db, request_id):
+    row = db.execute("SELECT raw_ref,sha256 FROM kb_requests WHERE request_id=?", (request_id,)).fetchone()
+    if row is None:
+        raise ValueError("Snapshot market request missing")
+    return row
+
+
 def verify_snapshot(repo, snapshot_id):
     snapshot = repo.get("snapshots", snapshot_id)
     if snapshot is None:
@@ -47,7 +63,7 @@ def verify_snapshot(repo, snapshot_id):
     if {k:v for k,v in snapshot.items() if k not in {"manifest_ref", "manifest_hash"}} != frozen:
         raise ValueError("Snapshot manifest mismatch")
     content = {k:v for k,v in frozen.items() if k not in {"snapshot_id", "created_at"}}
-    if digest(content) != snapshot_id:
+    if frozen["snapshot_id"] != snapshot_id or digest(content) != snapshot_id:
         raise ValueError("Snapshot identity mismatch")
     for doc in frozen["documents"]:
         repo.body(doc)
@@ -71,13 +87,19 @@ def verify_snapshot(repo, snapshot_id):
             row = db.execute("SELECT * FROM kb_records WHERE observation_id=?", (record["observation_id"],)).fetchone()
             if not row:
                 raise ValueError("Snapshot observation missing")
+            if row["kind"] != record["kind"] or ("observed_at" in record and row["observed_at"] != record["observed_at"]):
+                raise ValueError("Snapshot market observation metadata changed")
             if digest([row["kind"], row["natural_key"], row["request_id"], json.loads(row["payload_json"])]) != record["observation_id"]:
                 raise ValueError("Market observation integrity failure")
             raw_ids.add(row["request_id"])
+        # Historical manifests predate the independent copy of request hashes.
+        hashes = frozen.get("market_raw_hashes")
+        if hashes is not None and set(hashes) != raw_ids:
+            raise ValueError("Snapshot market request set changed")
         for rid in raw_ids:
-            row = db.execute("SELECT raw_ref,sha256 FROM kb_requests WHERE request_id=?", (rid,)).fetchone()
-            import hashlib
-            from pathlib import Path
-            if hashlib.sha256(Path(row[0]).read_bytes()).hexdigest() != row[1]:
+            row = _request(db, rid)
+            if hashes is not None and hashes[rid] != row["sha256"]:
+                raise ValueError("Snapshot market raw version changed")
+            if hashlib.sha256(Path(row["raw_ref"]).read_bytes()).hexdigest() != row["sha256"]:
                 raise ValueError("Market raw integrity failure")
     return frozen

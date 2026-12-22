@@ -1,7 +1,6 @@
 """Three-layer acceptance and adversarial boundary cases; no external network/key."""
 from copy import deepcopy
 from dataclasses import replace
-import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -11,7 +10,7 @@ from urllib.error import HTTPError
 
 from stocksage.domain import DataScope, EvidenceRef, digest, encode, json_text
 from stocksage.foundation import AppConfig, ModelConfig, Repository
-from stocksage.foundation.acquisition import MarketAdapter, NewsAdapter, SourceCapabilities, import_documents
+from stocksage.foundation.acquisition import NewsAdapter, SourceCapabilities, import_documents
 from stocksage.foundation.jobs import JobService
 from stocksage.foundation.snapshots import create_snapshot, verify_snapshot
 from stocksage.knowledge_processing import Processor, stock_view, state_of
@@ -308,6 +307,29 @@ class ArchitectureTests(unittest.TestCase):
             db.execute("UPDATE kb_records SET payload_json='{}' WHERE kind='price'")
         with self.assertRaisesRegex(ValueError,"observation integrity"):
             verify_snapshot(self.repo,snapshot["snapshot_id"])
+
+    def test_snapshot_binds_raw_version_even_if_catalog_hash_changes(self):
+        snapshot = create_snapshot(self.repo, self.scope)
+        ref_id, = snapshot["market_raw_hashes"]
+        sha, ref = self.repo.blob("replaced")
+        with self.repo.transaction() as db:
+            db.execute("UPDATE kb_requests SET sha256=?,raw_ref=? WHERE request_id=?", (sha, ref, ref_id))
+        with self.assertRaisesRegex(ValueError, "raw version changed"):
+            verify_snapshot(self.repo, snapshot["snapshot_id"])
+        self.assertNotEqual(create_snapshot(self.repo, self.scope)["snapshot_id"], snapshot["snapshot_id"])
+
+    def test_snapshot_before_raw_hashes_remains_verifiable(self):
+        frozen = verify_snapshot(self.repo, create_snapshot(self.repo, self.scope)["snapshot_id"])
+        del frozen["market_raw_hashes"]
+        for row in frozen["market_observations"]:
+            del row["observed_at"]
+        sid = digest({k: v for k, v in frozen.items() if k not in {"created_at", "snapshot_id"}})
+        frozen["snapshot_id"] = sid
+        sha, ref = self.repo.blob(json_text(frozen))
+        with self.repo.transaction() as db:
+            db.execute("INSERT INTO ss_snapshots VALUES (?,?)",
+                       (sid, json_text(dict(frozen, manifest_hash=sha, manifest_ref=ref))))
+        self.assertEqual(verify_snapshot(self.repo, sid), frozen)
 
     def model(self, transport, **kwargs):
         cfg=replace(self.config,model=ModelConfig(base_url="http://127.0.0.1:9/v1",model="fictional",json_output=True,tool_calling=True,retries=1,**kwargs))

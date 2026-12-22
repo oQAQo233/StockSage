@@ -31,6 +31,8 @@ def verify(wheel):
         run("python", "-m", "pip", "check")
         run("stocksage", "workbench", "--help")
         run("stocksage", "demo", "--no-server", "--output-dir", "dashboard")
+        run("stocksage", "experiment", "run", "--data-dir", "dashboard/demo_data", "--output-dir", "baseline")
+        run("stocksage", "experiment", "replay", "baseline", "--output-dir", "replay")
         run("stocksage-graph", "--help")
         run("stocksage-tushare", "--help")
         run("stocksage-research", "demo", "--output", "demo")
