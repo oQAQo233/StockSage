@@ -43,6 +43,7 @@ python -m stocksage demo --data-dir ./my_data --output-dir ./output/imported
 | --- | --- |
 | `stocksage demo --no-server` | 生成离线仪表盘报告和 SQLite 数据库 |
 | `stocksage experiment --help` | 冻结 CSV 实验、校验版本和离线重放 |
+| `stocksage update-news` | [增量更新新闻、发布与回滚](docs/news_updates.md) |
 | `stocksage workbench --sources configs/workbench.json` | 启动多数据源研究工作台 |
 | `stocksage research demo` | 验证研究任务、恢复和报告生成 |
 | `stocksage graph --report output/report.json` | 用 PyVis 生成交互式图谱 |

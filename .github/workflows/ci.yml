@@ -68,7 +68,7 @@ jobs:
           import json
           from pathlib import Path
           result = json.loads(Path("output/regression/python.json").read_text(encoding="utf-8"))
-          if result["tests"] < 224 or result["skipped"] > ${{ matrix.max_skips }}:
+          if result["tests"] < 232 or result["skipped"] > ${{ matrix.max_skips }}:
               raise SystemExit(f"Review test discovery and skips against docs/regression.md: {result}")
       - name: Build source distribution and wheel
         shell: bash

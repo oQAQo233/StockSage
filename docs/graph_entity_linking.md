@@ -55,7 +55,7 @@ flowchart LR
 
 运行状态为 `queued`、`partial`、`complete` 或 `blocked_catalog`。`partial` 表示达到批量/时间预算或有模型错误，检查 `pending`、`errors` 后续跑；`complete` 只表示所有输入项已判定，不表示都匹配成功。`counts` 给出各状态数量。
 
-同一图谱/正文/目录快照及规则或模型配置复用同一任务，不重复写结果。来源变化后再次执行 `link-graph` 会创建新任务；`resume-linking` 始终使用旧任务的冻结数据，不会偷偷换成更新后的图谱或目录。查询默认取截止时点可见的最新任务，也可用 `--run-id` 固定一个任务。
+同一图谱/正文/目录快照及规则或模型配置复用同一任务，不重复写结果。来源变化后再次执行 `link-graph` 会创建新任务；`resume-linking` 始终使用旧任务的冻结数据，不会偷偷换成更新后的图谱或目录。使用 [update-news](news_updates.md) 后默认取截止时点已发布的版本，首次发布前取最新普通关联任务。也可用 `--run-id` 固定一个任务。
 
 ### 目录缺失
 
