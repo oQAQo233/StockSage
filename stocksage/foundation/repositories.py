@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS ss_model_calls(id INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE INDEX IF NOT EXISTS ss_document_time ON ss_documents(observed_at, processed_at);
 CREATE INDEX IF NOT EXISTS ss_knowledge_time ON ss_knowledge(document_version, processed_at);
 CREATE TABLE IF NOT EXISTS ss_link_runs(id TEXT PRIMARY KEY, created_at TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ss_news_switches(
+    seq INTEGER PRIMARY KEY, activated_at TEXT NOT NULL, run_id TEXT NOT NULL REFERENCES ss_link_runs(id));
 CREATE TABLE IF NOT EXISTS ss_entity_links(id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES ss_link_runs(id),
     processed_at TEXT NOT NULL, payload TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ss_link_run ON ss_entity_links(run_id, processed_at);

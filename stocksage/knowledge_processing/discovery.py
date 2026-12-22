@@ -11,6 +11,7 @@ import re
 
 from stocksage.domain import EvidenceRef, day, utc
 from stocksage.tushare.models import SHANGHAI
+from .entity_linking import select_link_run
 
 
 STATUSES = {"matched", "needs_review", "ambiguous", "unmatched", "non_company"}
@@ -62,13 +63,9 @@ def load_linking_snapshot(repo, as_of=None, run_id=None):
     """Load the linking run, frozen input and rows visible at the requested cutoff."""
     cutoff = utc(as_of or repo.time())
     with repo.transaction() as db:
-        if run_id:
-            row = db.execute("SELECT payload FROM ss_link_runs WHERE id=? AND created_at<=?", (run_id, cutoff)).fetchone()
-        else:
-            row = db.execute("SELECT payload FROM ss_link_runs WHERE created_at<=? ORDER BY created_at DESC,id DESC LIMIT 1", (cutoff,)).fetchone()
-        if row is None:
+        run = select_link_run(db, cutoff, run_id)
+        if run is None:
             return cutoff, None, None, []
-        run = json.loads(row[0])
         rows = [json.loads(r[0]) for r in db.execute(
             "SELECT payload FROM ss_entity_links WHERE run_id=? AND processed_at<=? ORDER BY processed_at,id", (run["id"], cutoff))]
     snapshot = json.loads(repo.read_blob(run["snapshot_ref"], run["snapshot_hash"]))

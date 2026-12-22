@@ -89,6 +89,41 @@ class EntityLinkingTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(self.graph.read_bytes()).hexdigest(),original)
         self.assertEqual(linked_graph(self.repo,"000001.SZ",self.current)["matched_total"],1)
 
+    def test_incremental_reuses_only_unchanged_articles(self):
+        self.seed()
+        self.article()
+        first = self.finish()
+        self.article(aid="bbbbbbbb")
+        stage = self.start(incremental=True)
+        self.assertEqual((stage["reused"], stage["pending"]), (2, 2))
+        self.assertEqual(stage["changes"]["added"], ["bbbbbbbb"])
+        self.assertEqual(self.agent.run(stage["id"], limit=1)["status"], "partial")
+        self.assertEqual(linked_graph(self.repo, "000001.SZ", self.current)["run_id"], first["id"])
+        complete = self.agent.run(stage["id"])
+        self.assertEqual(complete["counts"]["matched"], 2)
+        self.assertEqual(self.start(incremental=True), complete)
+        (self.docs/"aaaaaaaa.md").write_text("正文已更正。", encoding="utf-8")
+        changed = self.start(incremental=True)
+        self.assertEqual(changed["changes"]["modified"], ["aaaaaaaa"])
+        self.assertEqual(changed["reused"], 0)
+        results = self.rows(self.agent.run(changed["id"]))
+        matched = [r["article_id"] for r in results if r["status"] == "matched"]
+        self.assertEqual(matched, ["bbbbbbbb"])
+
+    def test_incremental_rechecks_catalog_and_graph_annotations(self):
+        self.seed()
+        self.article()
+        self.finish()
+        with closing(sqlite3.connect(self.graph)) as db, db:
+            db.execute("UPDATE entity_type SET etype='人物' WHERE entity='测试甲'")
+        changed = self.start(incremental=True)
+        self.assertEqual(changed["reused"], 0)
+        self.assertEqual(changed["changes"]["modified"], ["aaaaaaaa"])
+        self.seed(code="000002.SZ")
+        changed = self.start(incremental=True)
+        self.assertFalse(changed["changes"]["compatible"])
+        self.assertEqual(changed["reused"], 0)
+
     def test_workbench_reads_verified_links_without_modifying_database(self):
         from stocksage.workbench.data import database_snapshot
 

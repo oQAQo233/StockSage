@@ -144,6 +144,30 @@ def graph_units(graph):
     return [units[k] for k in sorted(units)]
 
 
+def select_link_run(db, cutoff, run_id=None):
+    """Explicit runs win. Before first publication, keep legacy link-graph behavior."""
+    if not run_id:
+        switch = db.execute("SELECT run_id FROM ss_news_switches WHERE activated_at<=? ORDER BY seq DESC LIMIT 1",
+                            (cutoff,)).fetchone()
+        if switch:
+            run_id = switch[0]
+    if run_id:
+        row = db.execute("SELECT payload FROM ss_link_runs WHERE id=? AND created_at<=?", (run_id, cutoff)).fetchone()
+    else:
+        row = db.execute("""SELECT payload FROM ss_link_runs WHERE created_at<=?
+            AND json_type(payload,'$.changes') IS NULL ORDER BY created_at DESC,id DESC LIMIT 1""", (cutoff,)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def article_hashes(graph, units):
+    # Units include resolved type, aliases, senses and ordered triple endpoints.
+    by_article = defaultdict(list)
+    for unit in units:
+        by_article[unit["article_id"]].append(unit)
+    return {a["article_id"]: digest([a, graph["bodies"].get(a["article_id"]), by_article[a["article_id"]]])
+            for a in graph["articles"]}
+
+
 class LinkingAgent:
     def __init__(self, repo, model=None):
         self.repo, self.model = repo, model
@@ -159,7 +183,8 @@ class LinkingAgent:
         with self.repo.transaction() as db:
             db.execute("UPDATE ss_link_runs SET payload=? WHERE id=?", (json_text(run),run["id"]))
 
-    def start(self, graph_path, *, documents=None, mode="rule", catalog_as_of=None):
+    def start(self, graph_path, *, documents=None, mode="rule", catalog_as_of=None,
+              incremental=False, allow_removals=False):
         if mode not in {"rule", "llm"}:
             raise ValueError("Use rule or llm linking mode")
         if mode == "llm" and (self.model is None or not self.repo.config.model.configured or not self.repo.config.model.json_output):
@@ -173,7 +198,8 @@ class LinkingAgent:
         sha, ref = self.repo.blob(json_text(payload))
         cfg = self.repo.config.model
         signature = [VERSION,mode,cfg.base_url if mode == "llm" else None,cfg.model if mode == "llm" else None]
-        run_id = digest([source,sha,signature])
+        # Delivery paths may change between releases. Identify staged versions by content.
+        run_id = digest(["news", sha, signature] if incremental else [source, sha, signature])
         units = graph_units(graph)
         status = "queued" if catalog["security"] else "blocked_catalog"
         run = dict(id=run_id, status=status, created_at=self.repo.time(), source=source,
@@ -186,9 +212,61 @@ class LinkingAgent:
                 "Unmatched means absent from this catalog, not unlisted. Model recommendations require review.",
                 "Current catalog names do not prove historical naming; only alias records have name-validity intervals.",
                 "Issuer IDs follow existing per-security catalog IDs; no cross-listing consolidation is inferred."])
+        reused = []
+        if incremental:
+            if mode != "rule":
+                raise ValueError("Incremental updates require rule mode")
+            if len({a["article_id"] for a in graph["articles"]}) != len(graph["articles"]):
+                raise ValueError("Duplicate article ID")
+            if not catalog["security"] or not units:
+                raise ValueError("Missing securities or graph relations")
+            if any(not graph["bodies"].get(a["article_id"], "").strip()
+                   for a in graph["articles"] if not a.get("duplicate_of")):
+                raise ValueError("Missing article Markdown in delivery")
+            with self.repo.transaction() as db:
+                base = select_link_run(db, self.repo.time())
+            if base and base["status"] not in {"complete", "blocked_catalog"}:
+                raise ValueError("Finish the current linking run or activate a complete version first")
+            if base and base["snapshot_hash"] == sha and base["policy"] == signature:
+                return base
+            reused = self._reuse(run, base, payload, units, allow_removals)
         with self.repo.transaction() as db:
-            db.execute("INSERT OR IGNORE INTO ss_link_runs VALUES (?,?,?)",(run_id,run["created_at"],json_text(run)))
+            inserted = db.execute("INSERT OR IGNORE INTO ss_link_runs VALUES (?,?,?)",
+                                  (run_id,run["created_at"],json_text(run)))
+            if inserted.rowcount and reused:
+                db.executemany("INSERT INTO ss_entity_links VALUES (?,?,?,?)", reused)
         return self.get(run_id)
+
+    def _reuse(self, run, base, payload, units, allow_removals):
+        current = article_hashes(payload["graph"], units)
+        previous = {}
+        compatible = False
+        if base:
+            old = json.loads(self.repo.read_blob(base["snapshot_ref"], base["snapshot_hash"]))
+            previous = article_hashes(old["graph"], graph_units(old["graph"]))
+            compatible = old["catalog"] == payload["catalog"] and base["policy"] == run["policy"]
+        removed = sorted(previous.keys() - current.keys())
+        if removed and not allow_removals:
+            raise ValueError(f"Delivery removes {len(removed)} articles. Check input or use --allow-removals")
+        unchanged = {aid for aid in current if previous.get(aid) == current[aid]}
+        run["parent"] = base["id"] if base else None
+        run["changes"] = dict(added=sorted(current.keys() - previous.keys()), removed=removed,
+                              modified=sorted((current.keys() & previous.keys()) - unchanged),
+                              compatible=compatible)
+        reused = []
+        counts: Counter[str] = Counter()
+        if compatible and unchanged:
+            with self.repo.transaction() as db:
+                for raw, in db.execute("SELECT payload FROM ss_entity_links WHERE run_id=?", (base["id"],)):
+                    row = json.loads(raw)
+                    if row["article_id"] not in unchanged:
+                        continue
+                    row.update(id=digest([run["id"], row["unit_id"]]), run_id=run["id"],
+                               processed_at=run["created_at"], reused_from=base["id"])
+                    counts[row["status"]] += 1
+                    reused.append((row["id"], run["id"], row["processed_at"], json_text(row)))
+        run.update(reused=len(reused), processed=len(reused), pending=len(units)-len(reused), counts=dict(counts))
+        return reused
 
     def _document(self, graph, article, cache):
         aid = article["article_id"]
@@ -326,9 +404,7 @@ def linked_graph(repo, code, as_of, *, run_id=None, limit=30, start_date=None, e
     if type(limit) is not int or not 1 <= limit <= 1000:
         raise ValueError("Query limit must be 1..1000")
     with repo.transaction() as db:
-        records=db.execute("SELECT payload FROM ss_link_runs WHERE created_at<=? ORDER BY created_at DESC,id DESC",(cutoff,)).fetchall()
-        runs=[json.loads(r[0]) for r in records]
-        selected=next((r for r in runs if r["id"]==run_id),None) if run_id else next(iter(runs),None)
+        selected = select_link_run(db, cutoff, run_id)
         if selected is None:
             return dict(ts_code=code,run_id=None,matches=[],review=[],gaps=["no_linking_run_at_cutoff"])
         rows=[json.loads(r[0]) for r in db.execute("SELECT payload FROM ss_entity_links WHERE run_id=? AND processed_at<=? ORDER BY processed_at,id",(selected["id"],cutoff))]
