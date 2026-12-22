@@ -11,13 +11,16 @@ dependencies = []
 
 [project.optional-dependencies]
 news = ["requests>=2.31", "trafilatura>=2.0", "markitdown>=0.1.0", "feedparser>=6.0", "python-dateutil>=2.8"]
-visualization = ["pyvis>=0.3.2"]
+visualization = ["pyvis>=0.3.2", "networkx>=3.1"]
 kggen = ["kg-gen"]
 
 [project.scripts]
 stocksage-graph = "stocksage.visualization:main"
 stocksage-tushare = "stocksage.tushare.__main__:main"
-stocksage-research = "stocksage.research:main"
+stocksage-research = "stocksage.research:cli"
+
+[tool.setuptools]
+include-package-data = false
 
 [tool.setuptools.packages.find]
 include = ["stocksage*"]
@@ -25,7 +28,14 @@ namespaces = false
 
 [tool.setuptools.package-data]
 stocksage = ["web/*.html", "web/*.css", "web/*.js"]
-"stocksage.news_knowledge" = ["assets/md/*.md", "assets/fixtures/*", "assets/gold/*", "assets/corpus/*"]
+"stocksage.news_knowledge" = [
+    "assets/md/*.md",
+    "assets/fixtures/*.html",
+    "assets/fixtures/index.json",
+    "assets/gold/*.csv",
+    "assets/gold/parts*/*.json",
+    "assets/corpus/manifest.json",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "validation"]

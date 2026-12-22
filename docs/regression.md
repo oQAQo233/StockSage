@@ -44,3 +44,12 @@ if ($LASTEXITCODE) { throw "关联路径检查失败" }
 可选依赖使用 `python -m pip install ".[news,visualization]"`。本机验证使用 requests 2.34.2、trafilatura 2.3.1、markitdown 0.1.9、pyvis 0.3.2。无需安装 kg-gen 或 pytest。
 
 真实样本继续保存在本地，按原始字节保留快照。基线使用 `cn-a-liquor-2025-jan-apr-v1-ce9080a6d80a` 和 `fresh-energy-2026-jul-nov-historical_assumption-0805caddabc1`。核对来源及重放方式可参考[真实数据验收](真实数据验收.md)和[新能源数据验收](新数据采集与验收_20261108.md)。重新联网采集可能得到不同数据。
+
+## 持续集成
+
+[GitHub Actions](../.github/workflows/ci.yml) 在推送、Pull Request 和手动触发时运行。两个回归任务检查语法、执行离线回归、构建源码包和 wheel，并在临时环境验证基础包。Node.js 24 单独执行三个前端脚本。构建和安装工具需要联网，测试不需要服务密钥或本机数据库。
+
+- Ubuntu / Python 3.10 验证最低支持版本，不安装可选依赖，最多跳过 18 项。
+- Windows / Python 3.12 安装新闻和图谱依赖，额外覆盖两项正文和一项本地 LLM 协议测试，最多跳过 15 项。历史报告渲染测试需要本地样本，CI 另用合成报告运行 `stocksage-graph` 验证 PyVis。
+
+任一回归任务发现少于 214 项、跳过数超限或测试失败都会使 CI 失败。调整测试范围时同步核对工作流和本页。完整真实快照回归仍在有样本的本机运行。

@@ -12,8 +12,8 @@ from stocksage.foundation.jobs import UnknownJob
 from stocksage.foundation.snapshots import verify_snapshot
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="Persistent stock research with evidence, local jobs and explicit cutoffs")
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description="Persistent stock research with evidence, local jobs and explicit cutoffs")
     parser.add_argument("--database", type=Path)
     parser.add_argument("--artifacts", type=Path)
     parser.add_argument("--backend", choices=["rule", "llm"], default="rule")
@@ -225,5 +225,10 @@ def main(argv=None):
     return result
 
 
+def cli(argv=None, *, prog=None):
+    # 控制台入口会把返回值传给 sys.exit，研究结果字典仅供 Python 调用者使用。
+    main(argv, prog=prog)
+
+
 if __name__ == "__main__":
-    main()
+    cli()
