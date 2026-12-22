@@ -25,7 +25,7 @@ class GuardianSource:
         if not self.api_key:
             raise SystemExit(
                 "Guardian 源需要 API key：到 https://open-platform.theguardian.com/access/ "
-                "免费申请后设置环境变量 GUARDIAN_API_KEY，或改用 --source gdelt / fixtures。"
+                "免费申请后设置环境变量 GUARDIAN_API_KEY，或改用 --news-source gdelt / fixtures。"
             )
         params = {
             "api-key": self.api_key,

@@ -138,14 +138,14 @@ def collect_news(stocks, dataset_news, output_dir, source="dataset", limit=20, d
                                         extra={"dataset_record": n}) for n in dataset_news[:limit]]
         else:
             from .news_knowledge import sources
-            # 逐源运行并记录失败；不用旧 MultiSource 的仅打印错误路径。
-            names = ["eastmoney-rss", "eastmoney", "ths", "sina-fin"] if source == "cn-finance" else source.split(",")
+            from .news_knowledge.sources.filters import discover_recent
+            # 分别收集各源的失败信息，写入本次采集记录。
+            names = sources.CN_FINANCE if source == "cn-finance" else source.split(",")
             stubs = []
             for name in names:
                 try:
                     adapter = sources.build_source(name.strip())
-                    filtered = sources.FilteredSource(adapter, topic="all", keep_undated=False)
-                    stubs.extend(filtered.discover(query, limit, days))
+                    stubs.extend(discover_recent(adapter, query, limit, days))
                 except (Exception, SystemExit) as error:
                     diagnostics["source_failures"].append(dict(source=name, reason=str(error)))
             stubs = stubs[:limit]

@@ -56,7 +56,7 @@ class GdeltSource:
         if resp.status_code == 429:
             raise SystemExit(
                 "GDELT 限流了（HTTP 429）。它按出口 IP 限速，大约 5 秒一次请求；"
-                "等几分钟再试，或先用 --source rss / --source fixtures。"
+                "等几分钟再试，或先用 --news-source rss / --news-source fixtures。"
             )
         resp.raise_for_status()
         text = resp.text.strip()

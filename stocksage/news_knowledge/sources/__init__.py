@@ -3,38 +3,19 @@
 每个源只需要实现 discover()，返回 ArticleStub 列表；
 「怎么抓正文」「怎么转格式」由上层统一处理，源之间不重复实现。
 
-`--source` 支持三种写法：
-- 单个源：`--source eastmoney`
-- 逗号分隔：`--source eastmoney,ths`
-- 预设：`--source cn-finance`（中文财经四源合集）/ `--source all`（全部网络源）
+`--news-source` 支持三种写法：
+- 单个源：`--news-source eastmoney`
+- 逗号分隔：`--news-source eastmoney,ths`
+- 预设：`--news-source cn-finance`（中文财经四源合集）/ `--news-source all`（全部网络源）
 """
 
 from __future__ import annotations
 
-from .base import Source
 from .cn_finance import EastmoneyNews, EastmoneyRss, SinaFinance, ThsNews
-from .filters import FilteredSource, is_stock_related, within_window
 from .fixtures import FixtureSource
 from .gdelt import GdeltSource
 from .guardian import GuardianSource
 from .rss import RssSource
-
-__all__ = [
-    "Source",
-    "FixtureSource",
-    "GdeltSource",
-    "GuardianSource",
-    "RssSource",
-    "EastmoneyRss",
-    "EastmoneyNews",
-    "ThsNews",
-    "SinaFinance",
-    "MultiSource",
-    "FilteredSource",
-    "build_source",
-    "is_stock_related",
-    "within_window",
-]
 
 #: 中文财经四源。按「全文文章优先」排序：东方财富 RSS 给整篇文章，
 #: 后三个给快讯/短讯，正文短，抽三元组的效果差一截。
@@ -104,7 +85,7 @@ def build_source(name: str, **kwargs):
     """按名字构造源；支持逗号分隔与预设名，名字大小写不敏感。"""
     raw = (name or "").strip()
     if not raw:
-        raise SystemExit("--source 不能为空")
+        raise SystemExit("--news-source 不能为空")
 
     parts = [p.strip().lower() for p in raw.split(",") if p.strip()]
     if parts == ["all"]:
@@ -112,24 +93,14 @@ def build_source(name: str, **kwargs):
     elif parts == ["cn-finance"] or parts == ["cn"]:
         parts = list(CN_FINANCE)
 
-    if len(parts) == 1:
-        key = parts[0]
-        try:
-            cls = _REGISTRY[key]
-        except KeyError:
+    built = []
+    for key in parts:
+        if key not in _REGISTRY:
             raise SystemExit(
                 f"未知新闻源 {key!r}，可选：{', '.join(sorted(_REGISTRY))}"
                 "，或预设 cn-finance / all"
-            ) from None
-        return cls(**kwargs)
-
-    built = []
-    for key in parts:
-        try:
-            cls = _REGISTRY[key]
-        except KeyError:
-            raise SystemExit(
-                f"未知新闻源 {key!r}，可选：{', '.join(sorted(_REGISTRY))}"
-            ) from None
-        built.append(cls(**kwargs))
+            )
+        built.append(_REGISTRY[key](**kwargs))
+    if len(built) == 1:
+        return built[0]
     return MultiSource(built, label=",".join(parts))
