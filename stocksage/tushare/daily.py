@@ -2,7 +2,7 @@
 from dataclasses import asdict
 
 from .client import TushareClient
-from .models import StockScope, api_day, day, json_text, now
+from .models import StockScope, api_day, day, json_text
 from . import normalize as norm
 from .store import MarketKnowledgeBase
 
@@ -85,13 +85,4 @@ def collect_daily_data(*, scope, start_date, end_date,
     states = [task["status"] for task in summary["tasks"]]
     summary["status"] = ("success" if all(s == "success" for s in states) else
                          "failed" if all(s == "failed" for s in states) else "partial")
-    summary["completed_at"] = now()
-    summary["counts"] = store.run_counts(run_id)
-    store.finish_run(run_id, summary)
-    report_dir = store.path.parent / "tushare_runs"
-    report_dir.mkdir(parents=True, exist_ok=True)
-    report_path = report_dir / f"{run_id}.json"
-    report_path.write_text(json_text(summary), encoding="utf-8")
-    if strict and summary["status"] != "success":
-        raise RuntimeError(f"Tushare 采集 {summary['status']}，详情：{report_path}")
-    return summary
+    return store.finish_collection(summary, strict=strict)

@@ -90,6 +90,20 @@ class MarketKnowledgeBase:
             connection.execute("UPDATE kb_runs SET completed_at=?,status=?,summary_json=? WHERE run_id=?",
                                (now(), summary["status"], json_text(summary), run_id))
 
+    def finish_collection(self, summary, *, strict):
+        run_id = summary["run_id"]
+        summary["completed_at"] = now()
+        summary["counts"] = self.run_counts(run_id)
+        self.finish_run(run_id, summary)
+        # run_id 独立的报告，不覆盖上一次运行的完整性证据。
+        report_dir = self.path.parent / "tushare_runs"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        report_path = report_dir / f"{run_id}.json"
+        report_path.write_text(json_text(summary), encoding="utf-8")
+        if strict and summary["status"] != "success":
+            raise RuntimeError(f"Tushare 采集 {summary['status']}，详情：{report_path}")
+        return summary
+
     def runs(self):
         with closing(self.connect()) as connection:
             return [dict(row) for row in connection.execute("SELECT * FROM kb_runs ORDER BY started_at")]

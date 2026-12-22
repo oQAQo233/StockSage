@@ -10,9 +10,9 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urlencode
 
-from .collect import PageMetadata, fetch, save_json
-from .contracts import CALENDAR_FIELDS, NEWS_EXTRA, PRICE_EXTRA, STOCK_EXTRA, content_hash, local_file, publication_bound
-from .data import NEWS_FIELDS, PRICE_FIELDS, SHANGHAI, STOCK_FIELDS, load_dataset, timestamp, write_csv
+from .collect import PageMetadata, fetch, save_json, write_tables
+from .contracts import content_hash, local_file, publication_bound
+from .data import SHANGHAI, load_dataset, timestamp
 
 
 def price_rows(payload, provider, basis):
@@ -187,11 +187,8 @@ def normalize(raw_dir, directory, mode):
     for stock in stocks:
         if not any(stock["symbol"] in n["symbols"].split("|") for n in news):
             raise ValueError(f"{stock['symbol']} 没有成功采集到关联新闻")
-    write_csv(directory/"stocks.csv", STOCK_FIELDS+STOCK_EXTRA, stocks)
-    write_csv(directory/"prices.csv", PRICE_FIELDS+PRICE_EXTRA, sorted(prices,key=lambda r:(r["symbol"],r["date"])))
-    write_csv(directory/"news.csv", NEWS_FIELDS+NEWS_EXTRA, sorted(news,key=lambda r:r["published_at"]))
-    write_csv(directory/"calendar.csv", CALENDAR_FIELDS, calendar)
-    hashes = {p.relative_to(directory).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(directory.rglob("*")) if p.is_file()}
+    news.sort(key=lambda n: n["published_at"])
+    hashes = write_tables(directory, stocks, prices, news, calendar)
     save_json(directory/"metadata.json", dict(contract_version="1.0", dataset_id=config["dataset_name"]+"-"+mode+"-"+hashes["raw/manifest.json"][:12],
         synthetic=False, label=f"全新采集 · 新能源3股 · {config['start']}—{config['end']} · {'观测时间' if mode=='observed' else '历史回填假设'}",
         timezone="Asia/Shanghai", currency="CNY", volume_unit="share", price_basis=config["price_basis"],

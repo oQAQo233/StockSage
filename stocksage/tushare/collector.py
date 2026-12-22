@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import date, timedelta
 
 from .client import TushareClient
-from .models import EXCHANGES, QueryResult, StockScope, api_day, day, json_text, now, optional_day
+from .models import EXCHANGES, QueryResult, StockScope, api_day, day, json_text, optional_day
 from . import normalize as norm
 from .store import MarketKnowledgeBase
 
@@ -203,14 +203,4 @@ def collect_market_data(*, scope: StockScope, start_date: str, end_date: str,
         summary["status"] = "partial" if failed or warnings else "success"
     except Exception as error:
         summary.update(status="failed", error=client.safe_message(error) if hasattr(client,"safe_message") else str(error)[:400])
-    summary["completed_at"] = now()
-    summary["counts"] = store.run_counts(run_id)
-    store.finish_run(run_id, summary)
-    # run_id 独立的报告，不覆盖上一次运行的完整性证据。
-    report_dir = store.path.parent / "tushare_runs"
-    report_dir.mkdir(parents=True, exist_ok=True)
-    report_path = report_dir / f"{run_id}.json"
-    report_path.write_text(json_text(summary), encoding="utf-8")
-    if strict and summary["status"] != "success":
-        raise RuntimeError(f"Tushare 采集 {summary['status']}，详情：{report_path}")
-    return summary
+    return store.finish_collection(summary, strict=strict)

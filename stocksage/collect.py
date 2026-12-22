@@ -155,6 +155,16 @@ def parse_tencent(payload, symbol):
     return rows
 
 
+def write_tables(directory, stocks, prices, news, calendar):
+    """写出 v1 表并计算清单摘要。新闻同一时刻的排序由各采集入口决定。"""
+    write_csv(directory / "stocks.csv", STOCK_FIELDS + STOCK_EXTRA, stocks)
+    write_csv(directory / "prices.csv", PRICE_FIELDS + PRICE_EXTRA, sorted(prices, key=lambda p: (p["symbol"], p["date"])))
+    write_csv(directory / "news.csv", NEWS_FIELDS + NEWS_EXTRA, news)
+    write_csv(directory / "calendar.csv", CALENDAR_FIELDS, calendar)
+    return {p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(directory.rglob("*")) if p.is_file()}
+
+
 def normalize(raw_dir, directory):
     """原始 JSON / 新闻元数据摘录 -> v1 CSV；相同快照离线重建一致。"""
     raw_dir, directory = Path(raw_dir), Path(directory)
@@ -206,14 +216,10 @@ def normalize(raw_dir, directory):
                          first_seen_at="", updated_at="", link_method="manual_verified", link_evidence=item["title"],
                          event_evidence=item["event_evidence"], content_sha256=content_hash(item["title"], item["body"]),
                          raw_ref="raw/" + entry["file"]))
-    write_csv(directory / "stocks.csv", STOCK_FIELDS + STOCK_EXTRA, stocks)
-    write_csv(directory / "prices.csv", PRICE_FIELDS + PRICE_EXTRA, sorted(prices, key=lambda p: (p["symbol"], p["date"])))
-    write_csv(directory / "news.csv", NEWS_FIELDS + NEWS_EXTRA, sorted(news, key=lambda n: (n["published_at"], n["id"])))
-    write_csv(directory / "calendar.csv", CALENDAR_FIELDS, calendar)
-    hashes = {p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-              for p in sorted(directory.rglob("*")) if p.is_file()}
+    news.sort(key=lambda n: (n["published_at"], n["id"]))
+    hashes = write_tables(directory, stocks, prices, news, calendar)
     save_json(directory / "metadata.json", dict(
-        contract_version="1.0", dataset_id="cn-a-liquor-2025-jan-apr-v1-" + hashlib.sha256((copied / "manifest.json").read_bytes()).hexdigest()[:12], synthetic=False,
+        contract_version="1.0", dataset_id="cn-a-liquor-2025-jan-apr-v1-" + hashes["raw/manifest.json"][:12], synthetic=False,
         label="真实数据小样本 · 两只白酒A股 · 前复权快照 · 历史新闻回填（仅标题）",
         timezone="Asia/Shanghai", currency="CNY", volume_unit="share", price_basis="qfq_snapshot",
         adjustment_asof=max(item["fetched_at"] for item in requests if item["kind"] == "prices"),
