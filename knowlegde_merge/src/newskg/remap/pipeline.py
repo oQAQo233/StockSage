@@ -289,9 +289,9 @@ def _normalize_relation_result(raw, n: int) -> tuple[int, dict] | None:
     if not (0 <= i < n):
         return None
     mode = str(raw.get("mode") or raw.get("disposition") or "").strip().lower()
-    aliases = {"static": "state", "binary": "state", "attr": "attribute", "event": "action", "noise": "other"}
+    aliases = {"static": "property", "state": "property", "binary": "property", "event": "action", "noise": "other"}
     mode = aliases.get(mode, mode)
-    if mode not in ("state", "action", "attribute", "other"):
+    if mode not in ("property", "action", "other"):
         return None
     out = {
         "mode": mode,
@@ -299,11 +299,16 @@ def _normalize_relation_result(raw, n: int) -> tuple[int, dict] | None:
         "quote": str(raw.get("quote") or "")[:500],
         "rationale": str(raw.get("rationale") or raw.get("reason") or "")[:500],
     }
-    if mode == "state":
-        cls = vocab.resolve_term(raw.get("class"), vocab.STATIC_BY_NAME)
+    if mode == "property":
+        cls = vocab.resolve_term(raw.get("class"), vocab.PROPERTY_BY_NAME)
         if cls is None:
             return None
-        out.update({"class": cls, "rev": _truthy(raw.get("rev", raw.get("reverse", False)))})
+        out.update(
+            {
+                "class": cls,
+                "rev": _truthy(raw.get("rev", raw.get("reverse", False))) and cls in vocab.REVERSIBLE_PROPERTIES,
+            }
+        )
     elif mode == "action":
         cls = vocab.resolve_term(raw.get("class"), vocab.ACTION_BY_NAME)
         if cls is None:
@@ -313,11 +318,6 @@ def _normalize_relation_result(raw, n: int) -> tuple[int, dict] | None:
         if srole is None or orole is None:
             return None
         out.update({"class": cls, "srole": srole, "orole": orole})
-    elif mode == "attribute":
-        cls = vocab.resolve_term(raw.get("class"), vocab.ATTRIBUTE_BY_NAME)
-        if cls is None:
-            return None
-        out.update({"class": cls})
     return i, out
 
 
@@ -656,10 +656,10 @@ def compute_stats(conn: sqlite3.Connection) -> dict:
         "by_disposition": dict(
             conn.execute("SELECT disposition,COUNT(*) FROM triple_remap GROUP BY disposition").fetchall()
         ),
-        "state_by_class": [
+        "property_by_class": [
             {"class": r["relation_class"], "uri": r["relation_uri"], "n": r["n"]}
             for r in conn.execute(
-                "SELECT relation_class,relation_uri,COUNT(*) n FROM triple_remap WHERE disposition='state' "
+                "SELECT relation_class,relation_uri,COUNT(*) n FROM triple_remap WHERE disposition='property' "
                 "GROUP BY relation_class,relation_uri ORDER BY n DESC, relation_class"
             )
         ],
@@ -670,28 +670,23 @@ def compute_stats(conn: sqlite3.Connection) -> dict:
                 "GROUP BY relation_class,relation_uri ORDER BY n DESC, relation_class"
             )
         ],
-        "attribute_by_class": [
-            {"class": r["attribute_class"], "n": r["n"]}
-            for r in conn.execute(
-                "SELECT attribute_class,COUNT(*) n FROM triple_remap WHERE disposition='attribute' "
-                "GROUP BY attribute_class ORDER BY n DESC, attribute_class"
-            )
-        ],
-        "distinct_state_classes": q(
-            "SELECT COUNT(DISTINCT relation_class) FROM triple_remap WHERE disposition='state'"
+        "distinct_property_classes": q(
+            "SELECT COUNT(DISTINCT relation_class) FROM triple_remap WHERE disposition='property'"
         ),
         "distinct_action_classes": q(
             "SELECT COUNT(DISTINCT relation_class) FROM triple_remap WHERE disposition='action'"
         ),
-        "distinct_attribute_classes": q(
-            "SELECT COUNT(DISTINCT attribute_class) FROM triple_remap WHERE disposition='attribute'"
-        ),
     }
     derived = {
         "action_nodes": q("SELECT COUNT(*) FROM action_nodes"),
+        "property_value_nodes": q("SELECT COUNT(*) FROM property_value_nodes"),
         "relation_edges": q("SELECT COUNT(*) FROM relation_edges"),
-        "state_edges": q("SELECT COUNT(*) FROM relation_edges WHERE edge_kind='state'"),
+        "property_edges": q("SELECT COUNT(*) FROM relation_edges WHERE edge_kind='property'"),
         "action_role_edges": q("SELECT COUNT(*) FROM relation_edges WHERE edge_kind='action_role'"),
+        "property_value_edges": q("SELECT COUNT(*) FROM relation_edges WHERE edge_kind='property_value'"),
+        "property_value_field_edges": q(
+            "SELECT COUNT(*) FROM relation_edges WHERE edge_kind='property_value_field'"
+        ),
         "distinct_edge_predicates": q("SELECT COUNT(DISTINCT predicate) FROM relation_edges"),
     }
     llm = {
@@ -733,14 +728,19 @@ def export_csvs(conn: sqlite3.Connection, out_dir: Path) -> dict:
     dump(
         "triple_remap.csv",
         "SELECT tr.triple_id,t.subject,t.predicate,t.object,t.article_id,tr.disposition,tr.relation_class,"
-        "tr.relation_uri,tr.attribute_class,tr.attribute_uri,tr.reverse,tr.subject_role,tr.object_role,"
-        "tr.action_node,tr.confidence,tr.llm_quote,tr.context,tr.model,tr.created_at "
+        "tr.relation_uri,tr.reverse,tr.subject_role,tr.object_role,tr.action_node,tr.confidence,tr.llm_quote,"
+        "tr.context,tr.model,tr.created_at "
         "FROM triple_remap tr JOIN source_triples t ON t.triple_id=tr.triple_id ORDER BY t.triple_id",
     )
     dump(
         "action_nodes.csv",
         "SELECT action_id,action_type,action_uri,name,triple_id,subject,object,article_id,confidence,llm_quote,created_at "
         "FROM action_nodes ORDER BY triple_id",
+    )
+    dump(
+        "property_value_nodes.csv",
+        "SELECT value_id,node_type,node_uri,name,value,triple_id,subject,article_id,confidence,llm_quote,created_at "
+        "FROM property_value_nodes ORDER BY triple_id",
     )
     dump(
         "relation_edges.csv",
@@ -778,26 +778,27 @@ def write_report(conn: sqlite3.Connection, out_dir: Path, stats: dict | None = N
         "| 处置 | 条数 |",
         "|---|---:|",
     ]
-    for d in ("state", "action", "attribute", "other"):
+    for d in ("property", "action", "other"):
         lines.append(f"| {d} | {st['relations']['by_disposition'].get(d, 0)} |")
     lines += [
         "",
-        f"- 静态属性类：{st['relations']['distinct_state_classes']} 种；"
-        f"动作类：{st['relations']['distinct_action_classes']} 种；"
-        f"属性类：{st['relations']['distinct_attribute_classes']} 种",
-        f"- 派生：动作节点 {st['derived']['action_nodes']} 个；关系边 {st['derived']['relation_edges']} 条"
-        f"（state {st['derived']['state_edges']} + action_role {st['derived']['action_role_edges']}）。",
+        f"- Schema.org Property：{st['relations']['distinct_property_classes']} 种；"
+        f"Action 类：{st['relations']['distinct_action_classes']} 种。"
+        "other 是未映射/无效三元组的内部记录，不生成边。",
+        f"- 派生：Action 节点 {st['derived']['action_nodes']} 个；PropertyValue 节点 "
+        f"{st['derived']['property_value_nodes']} 个；关系边 {st['derived']['relation_edges']} 条"
+        f"（property {st['derived']['property_edges']} + action_role {st['derived']['action_role_edges']}"
+        f" + property_value {st['derived']['property_value_edges']}"
+        f" + property_value_field {st['derived']['property_value_field_edges']}）。",
         "",
-        "### 静态关系分布",
+        "### Schema.org Property 分布",
         "",
-        "| 属性 | IRI | 条数 |",
+        "| Property | IRI | 处置条数 |",
         "|---|---|---:|",
     ]
-    lines += [f"| `{x['class']}` | {x['uri']} | {x['n']} |" for x in st["relations"]["state_by_class"]]
+    lines += [f"| `{x['class']}` | {x['uri']} | {x['n']} |" for x in st["relations"]["property_by_class"]]
     lines += ["", "### 动作类分布", "", "| Action 类 | IRI | 条数 |", "|---|---|---:|"]
     lines += [f"| `{x['class']}` | {x['uri']} | {x['n']} |" for x in st["relations"]["action_by_class"]]
-    lines += ["", "### 属性/限定分布", "", "| 属性类 | 条数 |", "|---|---:|"]
-    lines += [f"| `{x['class']}` | {x['n']} |" for x in st["relations"]["attribute_by_class"]]
     lines += [
         "",
         "## LLM 调用",

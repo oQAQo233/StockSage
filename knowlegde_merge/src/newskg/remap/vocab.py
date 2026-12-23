@@ -1,7 +1,9 @@
 """重映射使用的 Schema.org 词表。
 
-实体类、静态关系属性与动作类全部使用 Schema.org 现有术语；动作关系需要把
-边重化为 Action 节点，动作类取自 Schema.org 的 Action 继承体系。
+实体类、Property（属性）与 Action 类全部使用 Schema.org 现有术语。schema.org
+不把 Property 分成“数据属性/对象关系”两套：worksFor 与 alternateName 都是
+Property。动作关系把边重化为 Action 节点；additionalProperty 指出的值由程序
+重化为 PropertyValue 节点，并用 Schema.org 的 name / value 属性保存旧谓词和值。
 """
 
 from __future__ import annotations
@@ -51,9 +53,9 @@ ENTITY_TYPES: tuple[Term, ...] = (
 )
 
 
-# 静态二元关系。方向是 Schema.org 属性的规范方向；原三元组方向相反时
-# 由模型给出 rev=true，程序交换 subject/object。
-STATIC_RELATIONS: tuple[Term, ...] = (
+# Schema.org Property 统一词表。前 14 个是可反向匹配的二元关系属性，方向按
+# Schema.org 定义；原三元组方向相反时由模型给出 rev=true，程序交换 subject/object。
+RELATION_PROPERTIES: tuple[Term, ...] = (
     _term("worksFor", "主体（通常是人）为某组织工作或任职；规范方向：任职者→组织。"),
     _term("memberOf", "主体是某组织、团体或联盟的成员；规范方向：成员→组织。"),
     _term("parentOrganization", "一个组织隶属于另一个更大的组织；规范方向：下级组织→上级组织。"),
@@ -68,6 +70,30 @@ STATIC_RELATIONS: tuple[Term, ...] = (
     _term("manufacturer", "产品的生产制造方；规范方向：产品→制造商。"),
     _term("provider", "服务或供给物的提供、运营方；规范方向：服务/供给物→提供方。"),
     _term("isBasedOn", "作品、产品或方案基于某先前成果、技术或平台；规范方向：衍生对象→基础对象。"),
+    # 以下同时是 Schema.org Property，不另设本地类别。
+    _term("alternateName", "简称、英文名、别名、又称、又名、全称等名称变体；规范方向：主体→名称变体。"),
+    _term("sameAs", "明确表示两个名称指称同一实体的不同标识；规范方向：主体→同一实体的另一标识。"),
+    _term("startTime", "动作或事件开始的时间；规范方向：主体→开始时间。"),
+    _term("endTime", "动作或事件结束的时间；规范方向：主体→结束时间。"),
+    _term("datePublished", "作品、报告、信息正式发布或出版的日期；规范方向：作品/信息→发布日期。"),
+    _term("additionalProperty", "把规格、参数、数值、金额、比例或状态等附加属性表示为独立的 Schema.org PropertyValue 节点；程序把旧谓词写进 name、原宾语写进 value，并生成 additionalProperty / name / value 边。"),
+)
+
+# 这 5 个属性直接连接主体与取值，不做方向翻转。
+VALUE_PROPERTIES = frozenset({"alternateName", "sameAs", "startTime", "endTime", "datePublished"})
+# 只有这 14 个关系型属性在抽取方向与 Schema.org 规范方向相反时允许 rev=true。
+REVERSIBLE_PROPERTIES = frozenset(t.name for t in RELATION_PROPERTIES[:14])
+ADDITIONAL_PROPERTY = "additionalProperty"
+
+
+# PropertyValue 是 Schema.org 的类（StructuredValue 的子类），不是 Property；
+# 它由 additionalProperty 生成。name / value 则是 PropertyValue 的 Schema.org 属性。
+PROPERTY_VALUE_CLASS = _term(
+    "PropertyValue", "Schema.org 类（StructuredValue 子类），由 additionalProperty 生成的属性值节点，不是 Property。"
+)
+PROPERTY_VALUE_FIELDS: tuple[Term, ...] = (
+    _term("name", "PropertyValue 的名称；本程序保存被重化的旧谓词。"),
+    _term("value", "PropertyValue 的值；本程序保存原三元组的宾语。"),
 )
 
 
@@ -98,22 +124,11 @@ ACTION_ROLES: tuple[Term, ...] = (
 )
 
 
-# 属性/限定项，不作为普通关系边。other 是属性类别的兜底，不另造本体类。
-ATTRIBUTE_PROPERTIES: tuple[Term, ...] = (
-    _term("alternateName", "简称、英文名、别名、又称、又名、全称等名称变体。"),
-    _term("sameAs", "明确表示两个名称指称同一实体的不同标识。"),
-    _term("startTime", "动作或事件开始的时间。"),
-    _term("endTime", "动作或事件结束的时间。"),
-    _term("datePublished", "作品、报告、信息正式发布或出版的日期。"),
-    _term("PropertyValue", "规格、参数、数值、金额、比例或状态等属性值。"),
-    _term("other", "其他属性或限定信息，无法归入以上 Schema.org 属性。"),
-)
-
 ENTITY_BY_NAME = {t.name: t for t in ENTITY_TYPES}
-STATIC_BY_NAME = {t.name: t for t in STATIC_RELATIONS}
+PROPERTY_BY_NAME = {t.name: t for t in RELATION_PROPERTIES}
 ACTION_BY_NAME = {t.name: t for t in ACTION_CLASSES}
 ROLE_BY_NAME = {t.name: t for t in ACTION_ROLES}
-ATTRIBUTE_BY_NAME = {t.name: t for t in ATTRIBUTE_PROPERTIES}
+PROPERTY_VALUE_FIELD_BY_NAME = {t.name: t for t in PROPERTY_VALUE_FIELDS}
 
 
 def _strip_prefix(raw: str) -> str:
@@ -136,7 +151,13 @@ def resolve_term(raw, table: dict[str, Term]) -> str | None:
 
 
 def uri_for(name: str) -> str | None:
-    for table in (ENTITY_BY_NAME, STATIC_BY_NAME, ACTION_BY_NAME, ROLE_BY_NAME, ATTRIBUTE_BY_NAME):
+    for table in (
+        ENTITY_BY_NAME,
+        PROPERTY_BY_NAME,
+        ACTION_BY_NAME,
+        ROLE_BY_NAME,
+        PROPERTY_VALUE_FIELD_BY_NAME,
+    ):
         if name in table:
             return table[name].uri
     return None

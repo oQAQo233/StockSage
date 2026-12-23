@@ -86,11 +86,9 @@ CREATE TABLE IF NOT EXISTS entity_remap (
 );
 CREATE TABLE IF NOT EXISTS triple_remap (
     triple_id TEXT PRIMARY KEY,
-    disposition TEXT NOT NULL CHECK (disposition IN ('state','action','attribute','other')),
+    disposition TEXT NOT NULL CHECK (disposition IN ('property','action','other')),
     relation_class TEXT,
     relation_uri TEXT,
-    attribute_class TEXT,
-    attribute_uri TEXT,
     reverse INTEGER NOT NULL DEFAULT 0,
     subject_role TEXT,
     object_role TEXT,
@@ -115,21 +113,115 @@ CREATE TABLE IF NOT EXISTS action_nodes (
     llm_quote TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS property_value_nodes (
+    value_id TEXT PRIMARY KEY,
+    node_type TEXT NOT NULL,
+    node_uri TEXT NOT NULL,
+    name TEXT NOT NULL,
+    value TEXT NOT NULL,
+    triple_id TEXT NOT NULL,
+    subject TEXT,
+    article_id TEXT,
+    confidence REAL,
+    llm_quote TEXT,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS relation_edges (
     edge_id INTEGER PRIMARY KEY AUTOINCREMENT,
     source TEXT NOT NULL,
     predicate TEXT NOT NULL,
     target TEXT NOT NULL,
-    edge_kind TEXT NOT NULL CHECK (edge_kind IN ('state','action_role')),
+    edge_kind TEXT NOT NULL CHECK (edge_kind IN ('property','action_role','property_value','property_value_field')),
     triple_id TEXT NOT NULL,
     action_id TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_triple_remap_disp ON triple_remap(disposition);
 CREATE INDEX IF NOT EXISTS idx_edges_triple ON relation_edges(triple_id);
+CREATE INDEX IF NOT EXISTS idx_pv_triple ON property_value_nodes(triple_id);
 """
 
 
+def _table_columns(conn: sqlite3.Connection, table: str) -> list[str]:
+    return [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
+
+
+def _migrate_legacy_schema(conn: sqlite3.Connection) -> None:
+    """把 v1 输出库迁移为纯 Schema.org 结构，不请求模型。
+
+    v1 的 state 改为 property。v1 的 attribute 按清理后的 schema.org 语义拆开：
+    - alternateName / sameAs / startTime / endTime / datePublished 成为普通 Property；
+    - PropertyValue 改为 additionalProperty（重建时生成 PropertyValue 节点）；
+    - other 属性并入 other（不生成边，记录为未映射）。
+    """
+    conn.commit()
+    conn.execute("DROP INDEX IF EXISTS idx_triple_remap_disp")
+    conn.execute("DROP INDEX IF EXISTS idx_edges_triple")
+    conn.execute("ALTER TABLE triple_remap RENAME TO triple_remap_legacy_v1")
+    conn.execute("DROP TABLE IF EXISTS relation_edges")
+    conn.execute("DROP TABLE IF EXISTS property_value_nodes")
+    conn.commit()
+    conn.executescript(DDL)
+
+    old_rows = conn.execute("SELECT * FROM triple_remap_legacy_v1").fetchall()
+    for r in old_rows:
+        disposition = r["disposition"]
+        relation_class = r["relation_class"]
+        relation_uri = r["relation_uri"]
+        reverse = r["reverse"] or 0
+        subject_role = r["subject_role"]
+        object_role = r["object_role"]
+        action_node = r["action_node"]
+        if disposition == "state":
+            disposition, reverse = "property", (1 if relation_class in vocab.REVERSIBLE_PROPERTIES else 0)
+        elif disposition == "attribute":
+            attr = (r["attribute_class"] or "").strip()
+            subject_role = object_role = action_node = None
+            reverse = 0
+            if attr in vocab.VALUE_PROPERTIES:
+                disposition = "property"
+                relation_class = attr
+                relation_uri = vocab.PROPERTY_BY_NAME[attr].uri
+            elif attr == "PropertyValue":
+                disposition = "property"
+                relation_class = vocab.ADDITIONAL_PROPERTY
+                relation_uri = vocab.PROPERTY_BY_NAME[vocab.ADDITIONAL_PROPERTY].uri
+            else:
+                disposition, relation_class, relation_uri = "other", None, None
+        elif disposition not in ("action", "other"):
+            disposition, relation_class, relation_uri = "other", None, None
+        conn.execute(
+            "INSERT INTO triple_remap(triple_id,disposition,relation_class,relation_uri,reverse,"
+            "subject_role,object_role,action_node,confidence,context,llm_quote,rationale,model,created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                r["triple_id"],
+                disposition,
+                relation_class,
+                relation_uri,
+                reverse,
+                subject_role,
+                object_role,
+                action_node,
+                r["confidence"],
+                r["context"],
+                r["llm_quote"],
+                r["rationale"],
+                r["model"],
+                r["created_at"],
+            ),
+        )
+    conn.execute("DROP TABLE triple_remap_legacy_v1")
+    set_meta(conn, "schema_version", "2")
+    set_meta(conn, "legacy_migrated_at", now_iso())
+    conn.commit()
+    rebuild_derived(conn)
+
+
 def ensure_schema(conn: sqlite3.Connection) -> None:
+    cols = _table_columns(conn, "triple_remap")
+    if cols and ("attribute_class" in cols or "attribute_uri" in cols):
+        _migrate_legacy_schema(conn)
+        return
     conn.executescript(DDL)
     conn.commit()
 
@@ -235,35 +327,30 @@ def save_triple(
     model: str,
 ) -> None:
     mode = data["mode"]
-    relation_class = relation_uri = attribute_class = attribute_uri = None
+    relation_class = relation_uri = None
     reverse = 0
     subject_role = object_role = action_node = None
-    if mode == "state":
+    if mode == "property":
         relation_class = data["class"]
-        relation_uri = vocab.STATIC_BY_NAME[relation_class].uri
-        reverse = 1 if data.get("rev") else 0
+        relation_uri = vocab.PROPERTY_BY_NAME[relation_class].uri
+        reverse = 1 if data.get("rev") and relation_class in vocab.REVERSIBLE_PROPERTIES else 0
     elif mode == "action":
         relation_class = data["class"]
         relation_uri = vocab.ACTION_BY_NAME[relation_class].uri
         subject_role = data["srole"]
         object_role = data["orole"]
         action_node = f"urn:newskg:action:{triple_id}"
-    elif mode == "attribute":
-        attribute_class = data["class"]
-        attribute_uri = (
-            "" if attribute_class == "other" else vocab.ATTRIBUTE_BY_NAME[attribute_class].uri
-        )
+    elif mode != "other":
+        raise ValueError(f"未知处置：{mode}")
     conn.execute(
-        "INSERT OR REPLACE INTO triple_remap(triple_id,disposition,relation_class,relation_uri,attribute_class,"
-        "attribute_uri,reverse,subject_role,object_role,action_node,confidence,context,llm_quote,rationale,model,created_at) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT OR REPLACE INTO triple_remap(triple_id,disposition,relation_class,relation_uri,reverse,"
+        "subject_role,object_role,action_node,confidence,context,llm_quote,rationale,model,created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             triple_id,
             mode,
             relation_class,
             relation_uri,
-            attribute_class,
-            attribute_uri,
             reverse,
             subject_role,
             object_role,
@@ -279,25 +366,70 @@ def save_triple(
 
 
 def rebuild_derived(conn: sqlite3.Connection) -> dict:
-    """从 triple_remap + 输入库的原始三元组重建 action_nodes / relation_edges。"""
+    """从 triple_remap + 原始三元组重建动作节点、PropertyValue 节点与关系边。"""
     rows = conn.execute(
         "SELECT tr.*, t.subject, t.predicate, t.object, t.article_id "
         "FROM triple_remap tr JOIN source_triples t ON t.triple_id=tr.triple_id "
         "ORDER BY t.triple_id"
     ).fetchall()
     conn.execute("DELETE FROM action_nodes")
+    conn.execute("DELETE FROM property_value_nodes")
     conn.execute("DELETE FROM relation_edges")
-    state_edges = action_edges = 0
+    property_edges = action_role_edges = property_value_edges = property_value_field_edges = 0
+    action_nodes = property_value_nodes = 0
     for r in rows:
-        if r["disposition"] == "state" and r["relation_uri"]:
+        if r["disposition"] == "property" and r["relation_uri"]:
+            if r["relation_class"] == vocab.ADDITIONAL_PROPERTY:
+                if not (r["subject"] and r["predicate"] and r["object"]):
+                    continue
+                node_id = f"urn:newskg:property_value:{r['triple_id']}"
+                conn.execute(
+                    "INSERT INTO property_value_nodes(value_id,node_type,node_uri,name,value,triple_id,"
+                    "subject,article_id,confidence,llm_quote,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        node_id,
+                        vocab.PROPERTY_VALUE_CLASS.name,
+                        vocab.PROPERTY_VALUE_CLASS.uri,
+                        r["predicate"],
+                        r["object"],
+                        r["triple_id"],
+                        r["subject"],
+                        r["article_id"],
+                        r["confidence"],
+                        r["llm_quote"],
+                        r["created_at"],
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO relation_edges(source,predicate,target,edge_kind,triple_id,action_id) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (r["subject"], r["relation_uri"], node_id, "property_value", r["triple_id"], None),
+                )
+                for field, target in (("name", r["predicate"]), ("value", r["object"])):
+                    conn.execute(
+                        "INSERT INTO relation_edges(source,predicate,target,edge_kind,triple_id,action_id) "
+                        "VALUES (?,?,?,?,?,?)",
+                        (
+                            node_id,
+                            vocab.PROPERTY_VALUE_FIELD_BY_NAME[field].uri,
+                            target,
+                            "property_value_field",
+                            r["triple_id"],
+                            None,
+                        ),
+                    )
+                    property_value_field_edges += 1
+                property_value_nodes += 1
+                property_value_edges += 1
+                continue
             s, o = (r["object"], r["subject"]) if r["reverse"] else (r["subject"], r["object"])
             if s and o:
                 conn.execute(
                     "INSERT INTO relation_edges(source,predicate,target,edge_kind,triple_id,action_id) "
                     "VALUES (?,?,?,?,?,?)",
-                    (s, r["relation_uri"], o, "state", r["triple_id"], None),
+                    (s, r["relation_uri"], o, "property", r["triple_id"], None),
                 )
-                state_edges += 1
+                property_edges += 1
         elif r["disposition"] == "action" and r["relation_uri"] and r["action_node"]:
             action_id = r["action_node"]
             conn.execute(
@@ -317,6 +449,7 @@ def rebuild_derived(conn: sqlite3.Connection) -> dict:
                     r["created_at"],
                 ),
             )
+            action_nodes += 1
             for role_field, target in (("subject_role", r["subject"]), ("object_role", r["object"])):
                 role = r[role_field]
                 if role in vocab.ROLE_BY_NAME and target:
@@ -325,6 +458,13 @@ def rebuild_derived(conn: sqlite3.Connection) -> dict:
                         "VALUES (?,?,?,?,?,?)",
                         (action_id, vocab.ROLE_BY_NAME[role].uri, target, "action_role", r["triple_id"], action_id),
                     )
-                    action_edges += 1
+                    action_role_edges += 1
     conn.commit()
-    return {"state_edges": state_edges, "action_edges": action_edges}
+    return {
+        "action_nodes": action_nodes,
+        "property_value_nodes": property_value_nodes,
+        "property_edges": property_edges,
+        "action_role_edges": action_role_edges,
+        "property_value_edges": property_value_edges,
+        "property_value_field_edges": property_value_field_edges,
+    }
