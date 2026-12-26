@@ -74,6 +74,54 @@ class EntityLinkingTests(unittest.TestCase):
     def entity(self, run, name="测试甲"):
         return next(r for r in self.rows(run) if r["entity"]==name)
 
+    def remap(self):
+        path = self.root / "remap.sqlite3"
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript("""
+                CREATE TABLE remap_meta(key,value);
+                INSERT INTO remap_meta VALUES ('schema_version','2');
+                CREATE TABLE source_triples(triple_id,article_id,subject,predicate,object);
+                INSERT INTO source_triples VALUES ('aaaaaaaa01','aaaaaaaa','测试甲','合作','某合作方');
+                CREATE TABLE entity_remap(entity,primary_type,secondary_types);
+                INSERT INTO entity_remap VALUES ('测试甲','Corporation','[]'),('某合作方',NULL,'[]');
+                CREATE TABLE triple_remap(triple_id,disposition,relation_class,relation_uri,reverse,subject_role,object_role,action_node);
+                INSERT INTO triple_remap VALUES ('aaaaaaaa01','action','InteractAction',
+                    'https://schema.org/InteractAction',0,'agent','participant','a1');
+                CREATE TABLE action_nodes(triple_id,action_id,action_type,article_id,subject,name,object);
+                INSERT INTO action_nodes VALUES ('aaaaaaaa01','a1','InteractAction','aaaaaaaa','测试甲','合作','某合作方');
+                CREATE TABLE property_value_nodes(triple_id,value_id,article_id,subject,name,value);
+                CREATE TABLE relation_edges(triple_id,source,predicate,target,edge_kind);
+                INSERT INTO relation_edges VALUES ('aaaaaaaa01','a1','https://schema.org/agent','测试甲','action_role'),
+                    ('aaaaaaaa01','a1','https://schema.org/participant','某合作方','action_role');
+            """)
+        return path
+
+    def test_remap_snapshot_keeps_roles_and_original_endpoints(self):
+        self.seed()
+        self.article()
+        path = self.remap()
+        before = path.read_bytes()
+        run = self.start(remap=path)
+        self.assertEqual(before, path.read_bytes())
+        self.assertNotEqual(self.start()["id"], run["id"])
+        self.assertEqual(run["remap"]["counts"], {"action": 1})
+        path.unlink()
+        self.agent.run(run["id"], limit=1)
+        row = self.entity(self.agent.run(run["id"]))
+        self.assertEqual(row["schema"]["primary_type"], "Corporation")
+        self.assertEqual(row["triples"][0]["object"], "某合作方")
+        self.assertEqual(row["triples"][0]["remap"]["object_role"], "participant")
+
+    def test_remap_rejects_inconsistent_deliveries(self):
+        self.article()
+        path = self.remap()
+        for sql, reason in [("DELETE FROM relation_edges", "edge mismatch"),
+                            ("UPDATE source_triples SET object='错误'", "source mismatch")]:
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute(sql)
+            with self.assertRaisesRegex(ValueError, reason):
+                self.start(remap=path)
+
     def test_exact_evidence_idempotency_and_read_only_source(self):
         self.seed()
         self.article()

@@ -59,6 +59,7 @@ def main(argv=None, *, prog=None):
     imp.add_argument("manifest", type=Path)
     link = commands.add_parser("link-graph", help="Link a read-only NewsKG snapshot to the local securities catalog")
     link.add_argument("graph", type=Path)
+    link.add_argument("--remap", type=Path, help="Optional matching NewsKG schema_remap/remap.sqlite3 (v2)")
     link.add_argument("--documents", type=Path, help="Directory containing article-ID markdown files")
     link.add_argument("--mode", choices=["rule", "llm"], default="rule")
     link.add_argument("--catalog-as-of", help="Timezone-aware cutoff for catalog observations")
@@ -194,7 +195,8 @@ def main(argv=None, *, prog=None):
                 linker = LinkingAgent(app.repo, app.model)
                 try:
                     if args.command == "link-graph":
-                        run = linker.start(args.graph, documents=args.documents, mode=args.mode, catalog_as_of=args.catalog_as_of)
+                        run = linker.start(args.graph, documents=args.documents, remap=args.remap,
+                                           mode=args.mode, catalog_as_of=args.catalog_as_of)
                         result = linker.run(run["id"], limit=args.limit)
                     elif args.command == "resume-linking":
                         result = linker.run(args.run_id, limit=args.limit)

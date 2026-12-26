@@ -15,6 +15,7 @@ import time
 import unicodedata
 
 from stocksage.domain import EvidenceRef, day, digest, json_text, symbol, utc
+from .remap import read_remap
 
 
 VERSION = "graph-link-v1"
@@ -31,7 +32,7 @@ def name_stem(value):
     return re.sub(r"(股份有限公司|有限责任公司|有限公司)$", "", name_key(value))
 
 
-def read_graph(path, documents=None):
+def read_graph(path, documents=None, *, remap=None):
     path = Path(path).resolve(strict=True)
     root = Path(documents or path.parent.parent / "data/md").resolve()
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
@@ -43,6 +44,8 @@ def read_graph(path, documents=None):
         def rows(table):
             return sorted((dict(r) for r in db.execute('SELECT * FROM "' + table + '"')), key=json_text) if table in tables else []
         graph = {t:rows(t) for t in ("articles", "triples", "entity_type", "entity_merge", "entity_sense", "triple_sense")}
+    if remap is not None:
+        graph["remap"] = read_remap(remap, graph["triples"])
     bodies = {}
     for article in graph["articles"]:
         aid = article["article_id"]
@@ -112,6 +115,7 @@ class Catalog:
 
 
 def graph_units(graph):
+    remap = graph.get("remap")
     articles = {r["article_id"]:r for r in graph["articles"]}
     types = {r["entity"]:r["etype"] for r in graph["entity_type"]}
     canonical = {r["alias"]:r["canonical"] for r in graph["entity_merge"]}
@@ -139,8 +143,13 @@ def graph_units(graph):
                     entity_type=types.get(entity,"unknown"), sense_id=sense, sense_label=senses.get(sense),
                     unresolved_polysemy=sense_counts[entity] > 1 and not sense,
                     published_at=published, triples=[])
-            units[key]["triples"].append(dict(triple_id=triple["triple_id"], role=role,
-                subject=triple["subject"], predicate=triple["predicate"], object=triple["object"]))
+                if remap:
+                    units[key]["schema"] = remap["entities"][entity]
+            claim = dict(triple_id=triple["triple_id"], role=role,
+                         subject=triple["subject"], predicate=triple["predicate"], object=triple["object"])
+            if remap:
+                claim["remap"] = remap["relations"][triple["triple_id"]]
+            units[key]["triples"].append(claim)
     return [units[k] for k in sorted(units)]
 
 
@@ -183,7 +192,7 @@ class LinkingAgent:
         with self.repo.transaction() as db:
             db.execute("UPDATE ss_link_runs SET payload=? WHERE id=?", (json_text(run),run["id"]))
 
-    def start(self, graph_path, *, documents=None, mode="rule", catalog_as_of=None,
+    def start(self, graph_path, *, documents=None, remap=None, mode="rule", catalog_as_of=None,
               incremental=False, allow_removals=False):
         if mode not in {"rule", "llm"}:
             raise ValueError("Use rule or llm linking mode")
@@ -193,7 +202,7 @@ class LinkingAgent:
         if cutoff > self.repo.time():
             raise ValueError("Catalog cutoff cannot be in the future")
         catalog = catalog_at(self.repo,cutoff)
-        graph, source = read_graph(graph_path,documents)
+        graph, source = read_graph(graph_path,documents,remap=remap)
         payload = dict(graph=graph,catalog=catalog)
         sha, ref = self.repo.blob(json_text(payload))
         cfg = self.repo.config.model
@@ -212,6 +221,11 @@ class LinkingAgent:
                 "Unmatched means absent from this catalog, not unlisted. Model recommendations require review.",
                 "Current catalog names do not prove historical naming; only alias records have name-validity intervals.",
                 "Issuer IDs follow existing per-security catalog IDs; no cross-listing consolidation is inferred."])
+        if remap is not None:
+            mapping = graph["remap"]
+            run["remap"] = dict(versions=mapping["versions"], entities=len(mapping["entities"]),
+                                triples=len(mapping["relations"]),
+                                counts=dict(Counter(r["disposition"] for r in mapping["relations"].values())))
         reused = []
         if incremental:
             if mode != "rule":
