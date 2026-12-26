@@ -1,6 +1,6 @@
 # Schema.org 重映射报告
 
-- 生成时间：2026-12-23T08:17:20+00:00
+- 生成时间：2026-12-26T05:28:14+00:00
 - 模型：`iceman-contributor-free`
 - 输入库：`C:\JRTAT\Application\DSH\workspace\knowlegde_merge\out\kg.sqlite3`
 
