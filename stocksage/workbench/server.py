@@ -17,6 +17,9 @@ from .views import from_dashboard
 
 WEB = Path(__file__).parents[1] / "web"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/reports": ("reports.html", "text/html; charset=utf-8"),
+          "/reports.js": ("reports.js", "text/javascript; charset=utf-8"),
+          "/reports.css": ("reports.css", "text/css; charset=utf-8"),
           "/chat.js": ("chat.js", "text/javascript; charset=utf-8"),
           "/marked.umd.js": ("marked.umd.js", "text/javascript; charset=utf-8"),
           "/chat.css": ("chat.css", "text/css; charset=utf-8"),
@@ -147,7 +150,8 @@ def make_handler(report, workbench=None):
                 return self.send(200, build_network(data))
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
-                if asset not in {"/research", "/research.css", "/research.js", "/relations.js", "/chat.js", "/chat.css",
+                if asset not in {"/reports", "/reports.js", "/reports.css",
+                                 "/research", "/research.css", "/research.js", "/relations.js", "/chat.js", "/chat.css",
                                  "/marked.umd.js", "/dataset.js", "/events", "/events.js", "/events.css",
                                  "/global", "/global.css", "/global.js", "/paths.js",
                                  "/compare", "/compare.js", "/compare.css",

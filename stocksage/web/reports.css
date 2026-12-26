@@ -1,0 +1,18 @@
+main{grid-template-columns:310px minmax(0,1fr);max-width:1440px}
+aside{position:sticky;top:14px}
+.tabs{display:flex;margin-bottom:12px;gap:6px}
+.tabs button{flex:1;text-align:center;font-weight:600}
+#results{overflow:auto;max-height:calc(100vh - 265px);margin-top:10px}
+#results button{display:block;width:100%;border-bottom:1px solid #edf1f3}
+#results small{display:block;margin-top:4px}
+button:hover,button[aria-pressed=true]{background:#e3f6f1;color:#006b5a}
+#report{padding:clamp(16px,3vw,42px);overflow-wrap:anywhere}
+#report h1{line-height:1.4;font-size:25px;margin:12px 0 18px}
+#report h2{margin:26px 0 10px;border-top:1px solid var(--edge);padding-top:16px}
+#report p{line-height:1.8;margin:7px 0}
+#report a{color:var(--green);display:inline-block;margin:4px 14px 4px 0}
+#report details{padding:12px 0;border-bottom:1px solid var(--edge)}
+#report summary{cursor:pointer}
+#report blockquote{border-left:3px solid #80cbbb;padding:10px 15px;background:#f5faf9;margin:12px 0}
+#report .badge{color:var(--green);font-weight:600;margin-right:18px}
+@media(max-width:800px){main{display:block}aside{position:static;margin-bottom:12px}#results{max-height:185px}header{height:auto;flex-wrap:wrap;gap:12px}}

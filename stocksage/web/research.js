@@ -98,6 +98,14 @@ function select(item, reveal=false) {
   const eventLink=el("a","分析事件关联与行情 ↗");
   eventLink.href="/events?"+new URLSearchParams({aid:item.ids[0]});
   panel.append(eventLink);
+  sourceReady.then(meta=>{
+    if(!meta.reports||selected!==item)return;
+    for(const [label,args] of [["个股报告",{code:stock.code}],["新闻报告",{aid:item.ids[0]}]]){
+      const a=el("a",label+" ↗");
+      a.href="/reports?"+new URLSearchParams(args);
+      panel.append(" · ",a);
+    }
+  });
   const peers = relatedStocks(item);
   if (peers.length) {
     const box = el("div","","peers");
