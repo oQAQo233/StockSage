@@ -38,6 +38,48 @@ flowchart LR
 
 图谱别名、去掉公司法律后缀、近似名称只用于找候选。子公司、品牌、股东、合作伙伴不因名称相近或存在关系而合并成上市发行主体。名称匹配本身仍可能出错，尤其是同名但未进入目录的公司；首版没有测得真实精确率或召回率。
 
+## 合并读取 NewsKG 与 Schema.org 映射
+
+`link-graph --remap` 接受同一批新闻的两个 SQLite 文件。源库和映射库均只读，程序不依赖上游 Python 包。未传该参数时仍按原始 NewsKG 处理。以下命令在 StockSage 根目录运行，需预先有证券目录。关联任务会在所选研究库中新增任务和证据；如在已有库的副本上实验，需通过全局参数 `--artifacts` 指向原库使用的证据根目录。恢复和查询时使用相同配置。
+
+```powershell
+$python = '.venv/Scripts/python.exe'
+$research = @('-X','utf8','-m','stocksage.research','--database','data/knowledge_base/tushare.sqlite3')
+$run = & $python @research link-graph knowlegde_merge/out/kg.sqlite3 --documents knowlegde_merge/data/md --remap knowlegde_merge/out/schema_remap/remap.sqlite3 --limit 10000 | ConvertFrom-Json
+while ($run.status -eq 'partial' -and !$run.errors) {
+    $previous = $run.processed
+    $run = & $python @research resume-linking $run.id --limit 10000 | ConvertFrom-Json
+    if ($run.processed -le $previous) { break }
+}
+if ($run.status -eq 'complete') {
+    & $python @research link-coverage --run-id $run.id --out output/remap_linking/coverage.json
+} else {
+    $run
+}
+```
+
+### 数据检查和身份规则
+
+- 要求映射库结构版本为 2。按 triple_id 校对文章、原主语、谓词和宾语，检查所有端点标签、动作、属性值节点及派生边。缺项或结构冲突中止导入。允许已处理但未分类的实体和 other 关系。结构一致不能证明原模型语义正确。
+- 关联快照保存实际使用的映射内容和版本，按内容识别任务。恢复不重读上游文件。原主体、宾语和义项保留在原位置。普通属性的规范方向位于 `remap.source/target`，不要再次反转。动作记录含动作 ID 和原两端角色，附加属性保留原名和值。
+- Corporation、Organization 扩展近似名称检索范围。仅有类型或近似名称不会自动匹配。原图标为公司企业但新版主类型冲突、又无明确公司义项或证券代码支持时，将有候选的记录送审。非公司义项仍优先。未上市或未解析的对手方保留在三元组中。
+
+### 如何读覆盖报告
+
+`link-coverage` 只接受完整的映射批次，可用 `--as-of` 指定带时区的查询截止时刻。报告只统计当时可见的匹配和已观测行情，未调用模型。
+
+| 字段 | 统计口径 |
+|---|---|
+| linking_run.counts | 每篇文章中的实体及义项决策数，同一家公司可出现多次 |
+| counts.all、counts.direct | 全图及至少一端匹配证券的三元组，按 triple_id 去重。两端均匹配仍只算一条 |
+| counts.direct_trade_predicates | 与证券直接关联的 TradeAction 原始谓词分布。采购、销售等不宜全部解释成投资 |
+| counts.context_only_actions | 同一报道中两端都未匹配证券的动作，不能据此将动作归给文章提及的上市公司 |
+| direct_claims | 原始三元组、两端类型、标准化映射及已匹配端点的证据、证券和义项 |
+| windows | 每个文章 ID 与证券代码组合的锚点、可用日线数量和缺口 |
+| counts.window_pairs、counts.action_window_pairs | 分别统计全部组合、直接关联动作的组合中具备基准价和至少 1、3、5 根响应日线的数量 |
+
+文章和证券组合可能共享同一行情窗口，也可能是重复报道。报告供筛选候选使用，不能替代事件聚合、原文复核或独立样本计数。
+
 ## 使用
 
 默认市场数据库为 `data/knowledge_base/tushare.sqlite3`。若使用其他数据库，`--database` 必须放在子命令前，并在运行、恢复、查询时保持一致。

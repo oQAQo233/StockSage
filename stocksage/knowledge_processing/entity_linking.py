@@ -20,6 +20,7 @@ from .remap import read_remap
 
 VERSION = "graph-link-v1"
 COMPANY_TYPES = {"公司企业", "机构组织"}
+SCHEMA_COMPANIES = {"Corporation", "Organization"}
 COMPANY_SENSES = {"公司", "公司企业", "科技公司", "医疗器械公司", "企业", "机构组织"}
 
 
@@ -107,7 +108,8 @@ class Catalog:
         canonical = name_key(unit["canonical"])
         if canonical != key:
             add(canonical, "graph_alias_candidate")
-        if not found and unit["entity_type"] in COMPANY_TYPES and len(key) >= 3:
+        company_hint = unit.get("schema", {}).get("primary_type") in SCHEMA_COMPANIES
+        if not found and (unit["entity_type"] in COMPANY_TYPES or company_hint) and len(key) >= 3:
             for target in get_close_matches(key, self.names.keys(), n=5, cutoff=.82):
                 add(target, "similar_name_candidate")
         return [dict(company_id=company, ts_codes=sorted({e["ts_code"] for e in evidence}), evidence=evidence)
@@ -207,6 +209,8 @@ class LinkingAgent:
         sha, ref = self.repo.blob(json_text(payload))
         cfg = self.repo.config.model
         signature = [VERSION,mode,cfg.base_url if mode == "llm" else None,cfg.model if mode == "llm" else None]
+        if remap is not None:
+            signature.append("remap-link-v1")
         # Delivery paths may change between releases. Identify staged versions by content.
         run_id = digest(["news", sha, signature] if incremental else [source, sha, signature])
         units = graph_units(graph)
@@ -314,10 +318,12 @@ class LinkingAgent:
 
     def decide(self, unit, candidates, evidence):
         result: dict = dict(status="unmatched",company_id=None,ts_codes=[],method="no_catalog_candidate")
+        schema_type = unit.get("schema", {}).get("primary_type")
         if unit["sense_label"] and unit["sense_label"] not in COMPANY_SENSES:
             return {**result,"status":"non_company","method":"non_company_sense"}
         if not candidates:
-            if unit["entity_type"] not in COMPANY_TYPES | {"unknown", "其他"} and not unit["sense_label"]:
+            if (unit["entity_type"] not in COMPANY_TYPES | {"unknown", "其他"} and not unit["sense_label"]
+                    and schema_type not in SCHEMA_COMPANIES):
                 result.update(status="non_company",method="non_company_type")
             return result
         if unit["unresolved_polysemy"]:
@@ -329,6 +335,10 @@ class LinkingAgent:
         if len(candidates) > 1:
             return {**result,"status":"ambiguous","method":"multiple_catalog_candidates"}
         code_match = any(name_key(e["name"]) == name_key(unit["entity"]) and e["name"] in exact[0]["ts_codes"] for e in exact[0]["evidence"]) if exact else False
+        # Occurrence-level senses and explicit codes take precedence over a global name label.
+        if (schema_type and schema_type not in SCHEMA_COMPANIES and not code_match
+                and not unit["sense_label"] and unit["entity_type"] == "公司企业"):
+            return {**result, "status":"needs_review", "method":"schema_type_conflict"}
         if exact and evidence and (unit["entity_type"] == "公司企业" or unit["sense_label"] in COMPANY_SENSES or code_match):
             return dict(status="matched",company_id=exact[0]["company_id"],ts_codes=exact[0]["ts_codes"],method="exact_catalog_identity")
         return {**result,"status":"needs_review","method":"missing_literal_evidence" if not evidence else "candidate_not_proven"}
@@ -359,6 +369,8 @@ class LinkingAgent:
             return run
         cfg = self.repo.config.model
         signature = [VERSION,run["mode"],cfg.base_url if run["mode"] == "llm" else None,cfg.model if run["mode"] == "llm" else None]
+        if "remap" in run:
+            signature.append("remap-link-v1")
         if signature != run["policy"]:
             raise ValueError("Linking policy changed; start a new run")
         if run["mode"] == "llm" and (self.model is None or not cfg.configured or not cfg.json_output):
@@ -374,6 +386,10 @@ class LinkingAgent:
         usage=0
         errors=[]
         docs: dict[str, dict | None] = {}
+        # Bulk rule imports avoid a filesystem sync for each endpoint. Model calls
+        # retain per-item checkpoints, and no write lock spans evidence ingestion.
+        batch_size = 100 if "remap" in run and run["mode"] == "rule" else 1
+        batch = []
         for unit in pending[:limit]:
             if time.monotonic()-started >= self.repo.config.max_seconds:
                 break
@@ -396,9 +412,14 @@ class LinkingAgent:
                 **{k:v for k,v in unit.items() if k!="id"},**decision,candidates=candidates,evidence=evidence,
                 source_title=articles[unit["article_id"]].get("title"),source_url=articles[unit["article_id"]].get("url"),
                 model_recommendation=recommendation,verification="catalog_match_not_human_verified")
-            with self.repo.transaction() as db:
-                db.execute("INSERT OR IGNORE INTO ss_entity_links VALUES (?,?,?,?)",(record["id"],run_id,record["processed_at"],json_text(record)))
+            batch.append((record["id"],run_id,record["processed_at"],json_text(record)))
+            if len(batch) == batch_size:
+                with self.repo.transaction() as db:
+                    db.executemany("INSERT OR IGNORE INTO ss_entity_links VALUES (?,?,?,?)", batch)
+                batch.clear()
         with self.repo.transaction() as db:
+            if batch:
+                db.executemany("INSERT OR IGNORE INTO ss_entity_links VALUES (?,?,?,?)", batch)
             counts=Counter(json.loads(r[0])["status"] for r in db.execute("SELECT payload FROM ss_entity_links WHERE run_id=?",(run_id,)))
         run.update(processed=sum(counts.values()),pending=len(units)-sum(counts.values()),counts=dict(counts),errors=errors,
             usage_total=run["usage_total"]+usage,updated_at=self.repo.time())

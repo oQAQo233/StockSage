@@ -67,6 +67,10 @@ def main(argv=None, *, prog=None):
     relink = commands.add_parser("resume-linking", help="Continue the frozen inputs of a graph linking run")
     relink.add_argument("run_id")
     relink.add_argument("--limit", type=int, default=1000)
+    coverage = commands.add_parser("link-coverage", help="Audit direct remap claims and observed price coverage")
+    coverage.add_argument("--run-id", required=True)
+    coverage.add_argument("--as-of", help="Timezone-aware observation cutoff")
+    coverage.add_argument("--out", type=Path, help="Export claim and window details as JSON")
     links = commands.add_parser("graph-links", help="Read matched graph claims and review candidates for a security")
     links.add_argument("security")
     links.add_argument("--run-id")
@@ -137,7 +141,7 @@ def main(argv=None, *, prog=None):
         config = AppConfig.from_env(**overrides)
         if args.command == "jobs" and not 1 <= args.limit <= 100:
             parser.error("jobs --limit 必须在 1 到 100 之间")
-        if args.command in {"jobs", "job", "run-job", "recover-job", "resume-linking", "graph-links", "news-stocks", "review-links", "fuse-news", "resume-fusion", "recover-fusion", "fusion-results", "news-trends"} and not config.database.is_file():
+        if args.command in {"jobs", "job", "run-job", "recover-job", "resume-linking", "graph-links", "link-coverage", "news-stocks", "review-links", "fuse-news", "resume-fusion", "recover-fusion", "fusion-results", "news-trends"} and not config.database.is_file():
             parser.error(f"任务数据库不存在：{config.database}。请使用创建任务时的 --database，或先执行 prepare/research 创建任务。")
         if args.command == "config-status":
             from stocksage.tushare.client import environment_token
@@ -188,6 +192,12 @@ def main(argv=None, *, prog=None):
                             evidence_limit=args.evidence_limit, include_co_mentions=not args.related_only, **options)
                     else:
                         result = review_links(app.repo, statuses=args.status, query=args.query, **options)
+                except (ValueError, OSError) as error:
+                    parser.error(str(error))
+            elif args.command == "link-coverage":
+                from stocksage.knowledge_processing.link_coverage import link_coverage
+                try:
+                    result = link_coverage(app.repo, args.run_id, args.as_of)
                 except (ValueError, OSError) as error:
                     parser.error(str(error))
             elif args.command in {"link-graph", "resume-linking", "graph-links"}:

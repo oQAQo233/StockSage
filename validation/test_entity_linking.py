@@ -13,6 +13,7 @@ from unittest.mock import patch
 from stocksage.domain import DataScope, digest, encode, json_text
 from stocksage.foundation import AppConfig, ModelConfig, Repository
 from stocksage.knowledge_processing.entity_linking import LinkingAgent, linked_graph
+from stocksage.knowledge_processing.link_coverage import link_coverage
 from stocksage.llm import ModelClient
 from stocksage.tushare.models import QueryResult
 from stocksage.tushare import normalize as norm
@@ -121,6 +122,80 @@ class EntityLinkingTests(unittest.TestCase):
                 db.execute(sql)
             with self.assertRaisesRegex(ValueError, reason):
                 self.start(remap=path)
+
+    def test_schema_hints_do_not_prove_identity_or_override_sense(self):
+        self.seed()
+        self.article(etype="技术概念")
+        row = self.entity(self.finish(remap=self.remap()))
+        self.assertEqual(row["status"], "needs_review")
+        self.assertFalse(row["ts_codes"])
+        row["sense_label"] = "产品"
+        decision = self.agent.decide(row, row["candidates"], row["evidence"])
+        self.assertEqual(decision["status"], "non_company")
+
+    def test_conflicting_schema_type_needs_review(self):
+        self.seed()
+        self.article()
+        path = self.remap()
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE entity_remap SET primary_type='Product' WHERE entity='测试甲'")
+        self.assertEqual(self.entity(self.finish())["status"], "matched")
+        row = self.entity(self.finish(remap=path))
+        self.assertEqual((row["status"], row["method"]), ("needs_review", "schema_type_conflict"))
+
+    def test_normalized_direction_and_other_preserve_original_claim(self):
+        self.seed()
+        self.article()
+        path = self.remap()
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript("""
+                DELETE FROM action_nodes;
+                DELETE FROM relation_edges;
+                UPDATE triple_remap SET disposition='property', relation_class='memberOf',
+                    relation_uri='https://schema.org/memberOf', reverse=1, action_node=NULL;
+                INSERT INTO relation_edges VALUES ('aaaaaaaa01','某合作方','https://schema.org/memberOf','测试甲','property');
+            """)
+        row = self.entity(self.finish(remap=path))
+        claim, = row["triples"]
+        self.assertEqual(claim["subject"], "测试甲")
+        self.assertEqual(claim["remap"]["source"], "某合作方")
+        self.assertEqual(claim["remap"]["target"], "测试甲")
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript("""
+                DELETE FROM relation_edges;
+                UPDATE triple_remap SET disposition='other', relation_class=NULL, relation_uri=NULL, reverse=0;
+            """)
+        other = self.entity(self.finish(remap=path))["triples"][0]
+        self.assertEqual(other["remap"]["disposition"], "other")
+        self.assertEqual(other["predicate"], "合作")
+
+    def test_coverage_requires_complete_remap_and_keeps_nonlisted_endpoint(self):
+        self.seed()
+        self.article()
+        with self.assertRaisesRegex(ValueError, "remap"):
+            link_coverage(self.repo, self.finish()["id"])
+        run = self.start(remap=self.remap())
+        self.agent.run(run["id"], limit=1)
+        with self.assertRaisesRegex(ValueError, "complete"):
+            link_coverage(self.repo, run["id"])
+        self.agent.run(run["id"])
+        result = link_coverage(self.repo, run["id"])
+        self.assertEqual(result["counts"]["action_pairs"], 1)
+        self.assertEqual(result["counts"]["action_window_pairs"]["3"], 0)
+        claim, = result["direct_claims"]
+        self.assertEqual(claim["object"], "某合作方")
+        self.assertEqual(list(claim["matched_endpoints"]), ["subject"])
+
+    def test_coverage_counts_two_issuers_once_per_triple(self):
+        self.seed()
+        self.seed(name="某合作方", code="000002.SZ", company="某合作方股份有限公司")
+        self.article()
+        with closing(sqlite3.connect(self.graph)) as db, db:
+            db.execute("UPDATE entity_type SET etype='公司企业'")
+        result = link_coverage(self.repo, self.finish(remap=self.remap())["id"])
+        self.assertEqual(result["counts"]["direct"]["triples"], 1)
+        self.assertEqual(result["counts"]["action_pairs"], 2)
+        self.assertEqual(set(result["direct_claims"][0]["matched_endpoints"]), {"subject", "object"})
 
     def test_exact_evidence_idempotency_and_read_only_source(self):
         self.seed()
