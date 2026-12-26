@@ -124,7 +124,9 @@ def make_handler(report, workbench=None):
                                               names=names))
                 if url.path == "/api/topics":
                     return self.send(200, build_topics(data))
-                return self.send(200, data if url.path == "/api/research" else build_network(data))
+                if url.path == "/api/research":
+                    return self.send(200, {k:v for k,v in data.items() if k != "fusion"})
+                return self.send(200, build_network(data))
             if report is None:
                 asset = "/research" if url.path == "/" else url.path
                 if asset not in {"/research", "/research.css", "/research.js", "/relations.js", "/chat.js", "/chat.css",

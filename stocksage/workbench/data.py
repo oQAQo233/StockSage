@@ -43,7 +43,7 @@ def load_batches(folder: Path, database=None, *, include_cutoff=False):
     return data
 
 
-def database_snapshot(path, artifacts=None):
+def database_snapshot(path, artifacts=None, *, run_id=None):
     artifacts = artifacts or path.parent/"research_artifacts"
     if not artifacts.is_dir():
         raise ValueError("Missing artifacts")
@@ -52,7 +52,7 @@ def database_snapshot(path, artifacts=None):
         with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(copied)) as dst:
             src.backup(dst)
         repo = Repository(AppConfig(database=copied,artifacts=artifacts.resolve()))
-        return research_view(repo)
+        return research_view(repo, run_id)
 
 
 def research_view(repo, run_id=None):
@@ -79,4 +79,9 @@ def research_view(repo, run_id=None):
 
     data = from_knowledge(cutoff, names, bars, articles, links, events)
     data["news_version"] = run["run_id"]
+    if run_id and "remap" in snapshot["graph"]:
+        from ..knowledge_processing.event_candidates import event_candidates
+        from ..analysis.fusion_reports import index_graph
+        export = event_candidates(repo, run_id, loaded=(cutoff, run, snapshot, rows))
+        data["fusion"] = index_graph(export, snapshot["graph"], names, bars)
     return data

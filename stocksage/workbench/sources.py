@@ -16,7 +16,9 @@ class Sources:
         self.lock = Lock()
 
     def options(self):
-        return json.loads(self.config.read_text(encoding="utf-8-sig"))["sources"]
+        entries = json.loads(self.config.read_text(encoding="utf-8-sig"))["sources"]
+        return {k: v for k, v in entries.items()
+                if not v.get("optional") or (self.config.parent/v["path"]).is_file()}
 
     def get(self, key=None):
         with self.lock:
@@ -43,7 +45,8 @@ class Sources:
             if kind=="batches":
                 data = load_batches(path, database, include_cutoff=True)
             elif kind=="sqlite":
-                data=database_snapshot(path,self.config.parent/entry["artifacts"] if entry.get("artifacts") else None)
+                data=database_snapshot(path,self.config.parent/entry["artifacts"] if entry.get("artifacts") else None,
+                                       run_id=entry.get("run_id"))
             elif kind=="json":
                 data=normalize(json.loads(path.read_text(encoding="utf-8-sig")))
             else:

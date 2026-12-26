@@ -110,12 +110,14 @@ def article_candidates(graph, links, aid, *, all_actions=False):
     return dict(article_id=aid, leads=leads, claims=claims)
 
 
-def event_candidates(repo, run_id, review_run_id=None):
+def event_candidates(repo, run_id, review_run_id=None, *, loaded=None):
     # Model inputs are built by article_candidates alone, never by this export.
     from .fusion import fusion_view
     from .trends import align_window
 
-    cutoff, run, snapshot, links = load_linking_snapshot(repo, None, run_id)
+    cutoff, run, snapshot, links = loaded or load_linking_snapshot(repo, None, run_id)
+    if run and run.get("run_id", run_id) != run_id:
+        raise ValueError("Linking snapshot mismatch")
     direct = linked_articles(snapshot, links, run, cutoff)
     graph = snapshot["graph"]
     by_article = defaultdict(list)

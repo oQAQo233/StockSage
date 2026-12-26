@@ -1,5 +1,13 @@
 {
   "sources": {
+    "fusion": {
+      "name": "融合图谱 · 科技新闻",
+      "kind": "sqlite",
+      "path": "../output/remap_linking/experiment.sqlite3",
+      "artifacts": "../data/knowledge_base/research_artifacts",
+      "run_id": "8ca5441a89c46c1af88b50d43cc208f4604f010eb27b40e69a924eaf776e7b4c",
+      "optional": true
+    },
     "database": {
       "name": "本地知识库",
       "kind": "sqlite",
