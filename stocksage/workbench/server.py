@@ -120,7 +120,10 @@ def make_handler(report, workbench=None):
                     if chat is not None:
                         if query.get("dataset")!=[key] or query.get("revision")!=[revision]:
                             return self.send(409,dict(error="数据已更新，请刷新后重新提问"))
-                        return self.send(200,assistant.answer(data,chat,model))
+                        active_model = model
+                        if "fusion" in data and chat.get("use_model") is not True:
+                            active_model = None
+                        return self.send(200,assistant.answer(data,chat,active_model))
                     if query.get("revision",[revision])[0]!=revision:
                         return self.send(409,dict(error="数据版本已变更，请刷新"))
                     if url.path in {"/api/reports", "/api/report"}:

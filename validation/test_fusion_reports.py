@@ -43,3 +43,46 @@ class FusionReports(unittest.TestCase):
         self.assertEqual(report(index, code="B")["claims"], [])
         with self.assertRaises(ValueError):
             report(index, aid="b", code="B")
+
+    def test_paths_and_chat_citations(self):
+        from stocksage.analysis.graph_query import find_path
+        from stocksage.workbench.chat import answer
+        index = sample()
+        claims = index["articles"]["a"]["claims"]
+        claims.append(dict(claims[0], subject="电池", predicate="包含", object="材料", triple_id="t2",
+                           source=None, target=None, securities={}))
+        self.assertFalse(find_path(claims, "甲公司", "材料", 1))
+        self.assertEqual(find_path(claims, "甲公司", "材料"), claims)
+        payload = dict(context=dict(page="reports", aid="a"), question="甲公司和材料的关系路径")
+        result = answer({"fusion":index}, payload)
+        self.assertIn("电池 → 属于 → 甲公司", result["answer"])
+        self.assertEqual(len(result["sources"]), 2)
+        self.assertEqual(result["sources"][0]["href"], "/reports?aid=a")
+        payload["context"]["aid"] = "b"
+        self.assertNotIn("属于", answer({"fusion":index}, payload)["answer"])
+
+    def test_registered_tool_scope(self):
+        from unittest.mock import Mock, patch
+        from stocksage.agent_app.tools import build_tools
+        repo = Mock()
+        repo.config.max_documents = 5
+        session = dict(id="s", scope=dict(symbols=["000001.SZ"], start_date="2026-11-01",
+                       end_date="2026-11-02", as_of="2026-11-03T00:00:00Z"))
+        graph = dict(articles=[sample()["articles"]["a"]], remap={})
+        row = dict(status="matched", ts_codes=["000001.SZ"], article_id="a", published_at=graph["articles"][0]["published_at"])
+        loaded = (session["scope"]["as_of"], dict(run_status="complete", run_id="r"), dict(graph=graph), [row])
+        tools = build_tools(repo,None)
+        with patch("stocksage.knowledge_processing.discovery.load_linking_snapshot", return_value=loaded), \
+             patch("stocksage.knowledge_processing.event_candidates.article_candidates",return_value=graph["articles"][0]):
+            result = tools.execute("query_news_graph", dict(query="电池"), session)
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(len(result["result"]["articles"]), 1)
+            row["ts_codes"] = ["B"]
+            self.assertEqual(tools.execute("query_news_graph", {}, session)["result"]["articles"], [])
+
+    def test_global_search_excludes_duplicates_and_article_context(self):
+        from stocksage.workbench.report_chat import retrieve_report
+        facts, refs = retrieve_report(sample(), {"aid": "b"}, "全图检索 电池")
+        self.assertIn("1 篇", facts[0])
+        self.assertIn("甲公司", facts[1])
+        self.assertEqual(refs[0]["href"], "/reports?aid=a")

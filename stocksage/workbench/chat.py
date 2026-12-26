@@ -96,6 +96,9 @@ def chart(data, ctx, facts):
 
 
 def retrieve(data, ctx, question):
+    if ctx["page"] == "reports":
+        from .report_chat import retrieve_report
+        return retrieve_report(data["fusion"], ctx, question)
     graph = build_network(data)
     names = {n["id"]:n["name"] for n in graph["nodes"]}
     facts: list[str] = []
@@ -209,6 +212,8 @@ def answer(data, payload, model=None):
                 mode="模型引用无效 · 本地查询"
         except (OSError,HTTPException,ValueError,KeyError,TypeError,IndexError,RuntimeError):
             pass
+    if ctx["page"]=="reports":
+        return dict(answer="\n".join(facts),mode="本地图谱分析",sources=refs)
     if refs and (ctx["page"]=="global" or re.search("关系|关联|角色|参与|证据|谁|路径|投资|依据",q)):
         facts.extend(f"[{i}] {r['relation']}（{r['kind']}）" for i,r in enumerate(refs[:5 if ctx.get("path") else 2],1))
     if not refs:

@@ -19,7 +19,13 @@ def index_graph(export, graph, names, bars):
             paragraph = next(iter(claim["paragraphs"]), None)
             claims.append(dict(**claim, source=mapping.get("source"), target=mapping.get("target"),
                                quote=paragraphs[paragraph-1] if paragraph else ""))
-        articles[aid] = {**doc, "claims": claims, "excerpt": " ".join(paragraphs)[:360]}
+        hints = []
+        for path in doc["indirect_candidates"]:
+            term = path["term"].casefold()
+            quote = next((line for line in [doc["title"] or "", *paragraphs] if term in line.casefold()), "")
+            hints.append(dict(path, quote=quote))
+        articles[aid] = {**doc, "claims": claims, "excerpt": " ".join(paragraphs)[:360],
+                         "indirect_candidates": hints}
         if doc["duplicate_of"]:
             continue
         for code in doc["windows"]:
@@ -34,6 +40,7 @@ def catalog(index):
     stocks = sorted(index["stocks"].values(), key=lambda s: (-len(s["articles"]), s["code"]))
     return dict(stocks=[dict(code=s["code"], name=s["name"], count=len(s["articles"])) for s in stocks],
                 articles=[dict(aid=aid, title=a["title"], date=a["published_at"][:10],
+                               entities=sorted({c[k] for c in a["claims"] for k in ("subject", "object")}),
                                topics=a["technology_topics"], codes=list(a["windows"]), duplicate=a["duplicate_of"])
                           for aid, a in index["articles"].items()])
 
@@ -112,7 +119,7 @@ def report(index, *, code=None, aid=None):
                 if code and symbol != code:
                     continue
                 paths.append(dict(aid=a["article_id"], source_aid=src["article_id"], code=symbol,
-                                  triple_id=src["triple_id"], term=path["term"],
+                                  triple_id=src["triple_id"], term=path["term"], quote=path.get("quote",""),
                                   text=f"{a['title']} → 提及 {path['term']} ← {src['predicate']} ← {src['issuer']} ({symbol})"))
     gaps.append("未接入财报。共现、候选路径和同期涨跌不能证明业务关系或因果。")
     return dict(title=title, code=code, aid=aid, overview=overview, market=market, paths=paths,

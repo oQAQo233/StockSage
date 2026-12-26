@@ -15,11 +15,11 @@ function link(parent,text,path,args){
 }
 function search(){
   const stock=mode==="code", query=byId("query").value.trim().toLowerCase();
-  byId("query").placeholder=stock?"输入公司名或股票代码":"输入标题、科技主题或文章 ID";
+  byId("query").placeholder=stock?"输入公司名或股票代码":"输入标题、实体、主题或文章 ID";
   byId("stock").setAttribute("aria-pressed",stock);
   byId("newsTab").setAttribute("aria-pressed",!stock);
   const rows=(stock?directory.stocks:directory.articles).filter(s=>
-    (stock?s.name+s.code:s.title+s.aid+s.topics.join(" ")+s.codes.join(" ")).toLowerCase().includes(query));
+    (stock?s.name+s.code:[s.title,s.aid,...s.topics,...s.codes,...s.entities].join(" ")).toLowerCase().includes(query));
   byId("total").textContent=rows.length+" 条结果";
   const list=byId("results");
   list.replaceChildren();
@@ -69,6 +69,7 @@ async function show(kind,id){
       add(box,"h2","间接关联 · 待核查");
       for(const p of r.paths){
         add(box,"p",p.text);
+        if(p.quote)add(box,"blockquote",p.quote);
         link(box,"当前报道","/reports",{aid:p.aid});
         link(box,"较早的图谱依据","/reports",{aid:p.source_aid});
         link(box,p.code,"/reports",{code:p.code});

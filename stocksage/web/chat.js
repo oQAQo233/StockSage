@@ -99,6 +99,7 @@ else (()=>{
   const get=id=>root.getElementById(id);
   const log=get("log"),input=root.querySelector("textarea"),dialog=get("dialog");
   const questions={
+    reports:["分析关联股票与行情","提取参与方和关系证据","有哪些间接影响路径？","全图检索 机器人"],
     events:["量比怎么算？","这家公司是什么角色？","对齐日为什么是这天？"],
     global:["这张图怎么看？","这条关系的依据是什么？"],
     compare:["这几条线怎么比较？","有哪些共同关联？"],
@@ -134,8 +135,20 @@ else (()=>{
   function welcome(){
     add(log,"p","选中你想了解的报道、图表或连线，再问我。回答会标出当前对象和可核对的依据。","welcome");
   }
+  let useModel;
   sourceReady.then(info=>{
     meta=info;
+    if(info.reports){
+      get("privacy").textContent="本地图谱查询";
+      if(info.chat_model){
+        const label=add(get("privacy"),"label"," 启用模型（发送问题、上下文和摘录，可能计费）");
+        useModel=document.createElement("input");
+        useModel.type="checkbox";
+        label.prepend(useModel);
+        useModel.onchange=()=>{history=[];};
+      }
+      return;
+    }
     get("privacy").textContent=info.chat_model?
       "问题、近期对话、计算和摘录将发送给模型服务，可能产生费用。":
       "未配置模型，当前仅提供本地查询。";
@@ -175,14 +188,14 @@ else (()=>{
     add(log,"small",label,"scope");
     renderChatMarkdown(add(log,"div","","question markdown"),question);
     input.value="";
-    const response=add(log,"div",meta.chat_model?"正在检索图谱并生成回答…":"正在核对图谱…","answer");
+    const response=add(log,"div",meta.chat_model&&(!meta.reports||useModel?.checked)?"正在检索图谱并生成回答…":"正在核对图谱…","answer");
     log.scrollTop=log.scrollHeight;
     controller=new AbortController();
     const timeout=setTimeout(()=>controller?.abort(),35000);
     current();
     try{
       const r=await fetch("/api/chat?"+query,{method:"POST",signal:controller.signal,
-        headers:{"Content-Type":"application/json"},body:JSON.stringify({context,question,history})});
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({context,question,history,use_model:!!useModel?.checked})});
       const result=await r.json();
       if(!r.ok)throw Error(result.error);
       response.replaceChildren();
