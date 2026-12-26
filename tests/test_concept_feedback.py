@@ -1,7 +1,7 @@
 import unittest
 
 from stocksage.domain import digest
-from stocksage.knowledge_processing.feedback import feedback_samples
+from stocksage.knowledge_processing.feedback import compare_concepts, feedback_samples, match_concept
 from stocksage.knowledge_processing.trends import VERSION
 
 
@@ -40,3 +40,40 @@ class FeedbackSamplesTest(unittest.TestCase):
         result = sample([data, report("2024-01-03", None), report("2025-01-01", 1)])
         self.assertEqual(result["excluded"], {"cross_boundary": 1, "incomplete_window": 1})
         self.assertEqual([r["split"] for r in result["rows"]], ["test"])
+
+
+def experiment(test_sign=1, validation_sign=1, field="role"):
+    reports = []
+    for year, sign in [(2023, 1), (2024, validation_sign), (2025, test_sign)]:
+        for i in range(4):
+            values = {"role": "investor", "state": "completed"}
+            if i % 2:
+                values[field] = "financing_recipient" if field == "role" else "planned"
+            reports.append(report(f"{year}-03-0{i+1}", sign * (-2 if i % 2 else 2), **values))
+    return compare_concepts(sample(reports), minimum=2)
+
+
+class ComparisonTest(unittest.TestCase):
+    def test_role_refinement_and_unseen_role(self):
+        result = experiment()
+        self.assertEqual(result["refinements"], {"financing": "role"})
+        self.assertEqual(result["metrics"], dict(C_mae_pp=2, D_mae_pp=0, improvement_pp=2))
+        d = result["snapshot"]["D"]
+        self.assertEqual(match_concept(d, "financing", "partner", "completed"), "financing")
+        self.assertEqual(match_concept(d, "contract", "investor", "planned"), "contract")
+
+    def test_holdout_cannot_change_snapshot_or_hide_degradation(self):
+        before, after = experiment(), experiment(test_sign=-1)
+        self.assertEqual(before["snapshot_hash"], after["snapshot_hash"])
+        self.assertEqual(after["metrics"]["improvement_pp"], -2)
+
+    def test_state_and_validation_rejection(self):
+        self.assertEqual(experiment(field="state")["refinements"], {"financing": "state"})
+        result = experiment(validation_sign=-1)
+        self.assertEqual(result["status"], "no_improvement")
+        self.assertEqual(result["snapshot"]["C"], result["snapshot"]["D"])
+
+    def test_insufficient_data_does_not_create_a_score(self):
+        result = compare_concepts(sample([report("2024-03-01", 3)]))
+        self.assertEqual(result["status"], "insufficient_data")
+        self.assertIsNone(result["metrics"])
