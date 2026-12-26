@@ -41,6 +41,10 @@ def main(argv=None, *, prog=None):
     fusion.add_argument("--run-id", help="Source graph linking run ID")
     fusion.add_argument("--article-id", action="append", help="Repeat to select articles; omit to select the nonduplicate dated corpus")
     fusion.add_argument("--limit", type=int, default=3, help="Articles per bounded model batch (1-30)")
+    leads = commands.add_parser("event-candidates", help="Export offline remap leads for event review")
+    leads.add_argument("--run-id", required=True)
+    leads.add_argument("--review-run-id", help="Compare prior fusion decisions for identical document versions")
+    leads.add_argument("--out", type=Path)
     refusion = commands.add_parser("resume-fusion", help="Continue pending articles of a fusion run")
     refusion.add_argument("fusion_run_id")
     refusion.add_argument("--limit", type=int, default=3)
@@ -141,7 +145,7 @@ def main(argv=None, *, prog=None):
         config = AppConfig.from_env(**overrides)
         if args.command == "jobs" and not 1 <= args.limit <= 100:
             parser.error("jobs --limit 必须在 1 到 100 之间")
-        if args.command in {"jobs", "job", "run-job", "recover-job", "resume-linking", "graph-links", "link-coverage", "news-stocks", "review-links", "fuse-news", "resume-fusion", "recover-fusion", "fusion-results", "news-trends"} and not config.database.is_file():
+        if args.command in {"jobs", "job", "run-job", "recover-job", "resume-linking", "graph-links", "link-coverage", "news-stocks", "review-links", "event-candidates", "fuse-news", "resume-fusion", "recover-fusion", "fusion-results", "news-trends"} and not config.database.is_file():
             parser.error(f"任务数据库不存在：{config.database}。请使用创建任务时的 --database，或先执行 prepare/research 创建任务。")
         if args.command == "config-status":
             from stocksage.tushare.client import environment_token
@@ -162,6 +166,12 @@ def main(argv=None, *, prog=None):
                     if args.interpret:
                         result = interpret_trends(app.repo, app.model, result)
                 except (ValueError, OSError, ModelUnavailable) as error:
+                    parser.error(str(error))
+            elif args.command == "event-candidates":
+                from stocksage.knowledge_processing.event_candidates import event_candidates
+                try:
+                    result = event_candidates(app.repo, args.run_id, args.review_run_id)
+                except (ValueError, OSError) as error:
                     parser.error(str(error))
             elif args.command in {"fuse-news", "resume-fusion", "recover-fusion", "fusion-results"}:
                 from stocksage.knowledge_processing.fusion import FusionAgent, fusion_view
@@ -252,10 +262,13 @@ def main(argv=None, *, prog=None):
         if args.command == "concept-feedback":
             from stocksage.knowledge_processing.feedback import render_feedback
             output.with_suffix(".md").write_text(render_feedback(result), encoding="utf-8")
-        if args.command == "news-trends":
-            from stocksage.knowledge_processing.trends import render_trends
+        if args.command in {"news-trends", "event-candidates"}:
+            if args.command == "event-candidates":
+                from stocksage.knowledge_processing.news_scope import render_scope as render_report
+            else:
+                from stocksage.knowledge_processing.trends import render_trends as render_report
             report_path = output.with_suffix(".md") if output.suffix.lower() != ".md" else output.with_name(output.name + ".md")
-            report_path.write_text(render_trends(result), encoding="utf-8")
+            report_path.write_text(render_report(result), encoding="utf-8")
         print(json.dumps(dict(output=str(output.resolve()),run=result.get("run",result.get("run_id")),
             **({"status":result["status"], "metrics":result["metrics"]} if args.command == "concept-feedback" else {}),
             **({"counts":result["counts"]} if "counts" in result else {}),
