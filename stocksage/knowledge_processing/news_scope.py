@@ -32,10 +32,15 @@ def article_topics(title, body):
     fields = [("title", 0, title), *(("body", i, text) for i, text in
                                     enumerate(re.findall(r"[^\n]+", body), 1))]
     topics = {}
+    hits_by_source = {}
+    for source, text in (("title", title), ("body", body)):
+        hits_by_source[source] = set(keyword_hits({t for terms in TERMS.values() for t in terms}, text))
     for topic, terms in TERMS.items():
         hits = []
-        for source, text in (("title", title), ("body", body)):
-            for term in keyword_hits(terms, text):
+        for source, found in hits_by_source.items():
+            for term in terms:
+                if term not in found:
+                    continue
                 paragraph = next(i for kind, i, part in fields if kind == source and keyword_hits([term], part))
                 hits.append(dict(term=term, source=source, paragraph=paragraph))
         if hits:
@@ -52,7 +57,10 @@ def annotate_scope(documents, graph, catalog, cutoff):
         for name in (stock["ts_code"], stock["security_name"], (stock.get("source_fields") or {}).get("fullname")):
             if name:
                 names[name].add(stock["ts_code"])
-    ordered_names = sorted(names.items())
+    prefixes = defaultdict(list)
+    for name in names:
+        prefixes[name[:2]].append(name)
+    single = [n for n in names if len(n) == 1]
     anchors = defaultdict(list)
     for doc in documents:
         aid = doc["article_id"]
@@ -63,9 +71,14 @@ def annotate_scope(documents, graph, catalog, cutoff):
         direct = set(doc["windows"])
         doc["name_candidates"] = []
         doc["ambiguous_names"] = []
-        for name, codes in ordered_names:
+        text = title + "\n" + body
+        candidates = set(single)
+        for i in range(len(text)-1):
+            candidates.update(prefixes.get(text[i:i+2], ()))
+        for name in sorted(candidates):
             if name not in title and name not in body:
                 continue
+            codes = names[name]
             if codes - direct:
                 key = "ambiguous_names" if name in short_names else "name_candidates"
                 doc[key].append(dict(name=name, ts_codes=sorted(codes - direct)))
@@ -102,10 +115,8 @@ def annotate_scope(documents, graph, catalog, cutoff):
         if not doc["claims"]:
             totals["no_triples"] += 1
         text = (doc["title"] or "") + "\n" + graph["bodies"].get(aid, "")
-        for term, sources in anchors.items():
-            if not keyword_hits([term], text):
-                continue
-            for source in sources:
+        for term in keyword_hits(anchors, text):
+            for source in anchors[term]:
                 if utc(source["published_at"]) >= utc(doc["published_at"]):
                     continue
                 codes = sorted(set(source["ts_codes"]) - doc["windows"].keys())
