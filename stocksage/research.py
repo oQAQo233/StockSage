@@ -21,6 +21,13 @@ def main(argv=None, *, prog=None):
     parser.add_argument("--news-source", choices=["fixtures", "cn-finance", "rss", "gdelt", "guardian", "eastmoney", "ths", "sina-fin"])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("config-status", help="Print configuration booleans, never credentials")
+    feedback = commands.add_parser("concept-feedback", help="Compare C/D on frozen news-trends JSON exports")
+    feedback.add_argument("reports", nargs="+", help="JSON paths or quoted glob patterns")
+    feedback.add_argument("--validation-start", required=True)
+    feedback.add_argument("--test-start", required=True)
+    feedback.add_argument("--horizon", type=int, choices=[1, 3, 5], default=3)
+    feedback.add_argument("--minimum", type=int, default=5, help="Minimum train and validation count per child")
+    feedback.add_argument("--out", type=Path, help="Export JSON and a sibling Markdown report")
     trends = commands.add_parser("news-trends", help="Align news publication with observed stock price/volume windows")
     trends.add_argument("security")
     trends.add_argument("--start", required=True, help="First news publication day in Asia/Shanghai")
@@ -100,7 +107,28 @@ def main(argv=None, *, prog=None):
     demo = commands.add_parser("demo", help="Frozen fictional market/news and local mock LLM protocol acceptance")
     demo.add_argument("--output", type=Path, default=Path("output/research_acceptance"))
     args = parser.parse_args(argv)
-    if args.command == "demo":
+    if args.command == "concept-feedback":
+        from glob import glob
+        from stocksage.knowledge_processing.feedback import compare_concepts, feedback_samples
+
+        paths = set()
+        for pattern in args.reports:
+            matches = sorted(glob(pattern))
+            if not matches:
+                parser.error(f"No news-trends files matched {pattern}")
+            paths.update(Path(p).resolve() for p in matches)
+        if args.out and (args.out.suffix.lower() != ".json" or args.out.resolve() in paths
+                         or args.out.with_suffix(".md").resolve() in paths):
+            parser.error("Choose a separate .json output file")
+        try:
+            reports = (json.loads(p.read_text(encoding="utf-8-sig")) for p in sorted(paths))
+            samples = feedback_samples(reports, args.validation_start, args.test_start, args.horizon)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            parser.error(f"Invalid feedback inputs: {error}")
+        if args.minimum < 2:
+            parser.error("--minimum must be at least 2")
+        result = compare_concepts(samples, args.minimum)
+    elif args.command == "demo":
         from stocksage.research_demo import run_demo
         result = run_demo(args.output)
     else:
@@ -209,11 +237,15 @@ def main(argv=None, *, prog=None):
     if output:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.command == "concept-feedback":
+            from stocksage.knowledge_processing.feedback import render_feedback
+            output.with_suffix(".md").write_text(render_feedback(result), encoding="utf-8")
         if args.command == "news-trends":
             from stocksage.knowledge_processing.trends import render_trends
             report_path = output.with_suffix(".md") if output.suffix.lower() != ".md" else output.with_name(output.name + ".md")
             report_path.write_text(render_trends(result), encoding="utf-8")
         print(json.dumps(dict(output=str(output.resolve()),run=result.get("run",result.get("run_id")),
+            **({"status":result["status"], "metrics":result["metrics"]} if args.command == "concept-feedback" else {}),
             **({"counts":result["counts"]} if "counts" in result else {}),
             **{k:result[k] for k in ("stock_total", "review_total", "article_total", "associated_article_total", "total") if k in result}),ensure_ascii=True,indent=2))
     else:

@@ -1,8 +1,14 @@
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
 from stocksage.domain import digest
 from stocksage.knowledge_processing.feedback import compare_concepts, feedback_samples, match_concept
 from stocksage.knowledge_processing.trends import VERSION
+from stocksage.research import main
 
 
 def report(date, change, role="investor", state="completed"):
@@ -77,3 +83,24 @@ class ComparisonTest(unittest.TestCase):
         result = compare_concepts(sample([report("2024-03-01", 3)]))
         self.assertEqual(result["status"], "insufficient_data")
         self.assertIsNone(result["metrics"])
+
+
+class FeedbackCliTest(unittest.TestCase):
+    def test_frozen_files_without_repository(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "result.json"
+            for year in (2023, 2024, 2025):
+                for i in range(4):
+                    data = report(f"{year}-03-0{i+1}", 1 if i < 2 else -1,
+                                  "investor" if i < 2 else "financing_recipient")
+                    (root / f"{year}-{i}.input.json").write_text(json.dumps(data), encoding="utf-8")
+            args = ["--database", str(root / "unused.sqlite3"), "concept-feedback", str(root / "*.input.json"),
+                    "--validation-start", "2024-01-01", "--test-start", "2025-01-01",
+                    "--horizon", "1", "--minimum", "2", "--out", str(out)]
+            with redirect_stdout(io.StringIO()):
+                result = main(args)
+            self.assertFalse((root / "unused.sqlite3").exists())
+            self.assertEqual(json.loads(out.read_text("utf-8")), result)
+            self.assertEqual(result["status"], "evaluated")
+            self.assertIn("financing 按 role", out.with_suffix(".md").read_text("utf-8"))

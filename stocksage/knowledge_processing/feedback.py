@@ -190,3 +190,45 @@ def compare_concepts(samples, minimum=5):
                     "Review and price vintages may postdate publication. No point-in-time performance claim.",
                     "Market separation does not measure semantic accuracy, significance or causality.",
                     "Candidate refinements require semantic review before upstream use."])
+
+
+def render_feedback(result):
+    counts, snapshot = result["counts"], result["snapshot"]
+    status = {
+        "insufficient_data": "至少一个时段样本不足，无法评价 C 与 D。",
+        "insufficient_support": "没有两个子组同时达到训练和验证门槛。",
+        "insufficient_changed_test": "测试期命中细分规则的样本不足，暂不评价效果。",
+        "no_improvement": "验证期未发现降低误差的划分，D 保留 C。",
+        "evaluated": "已在相同测试样本上比较 C 与 D。",
+    }
+    lines = ["# 金融概念反馈实验", "", status[result["status"]], "",
+             f"共读取 {len(result['samples']['input_hashes'])} 份不同的行情报告。"
+             f"训练 {counts['train']} 条，验证 {counts['validation']} 条，测试 {counts['test']} 条。",
+             f"验证从 {snapshot['validation_start']} 开始，测试从 {snapshot['test_start']} 开始。"
+             f"观察 {snapshot['horizon']} 根日线，每个子组在训练期和验证期各需至少 {snapshot['minimum']} 条。",
+             "", "## 测试结果", ""]
+    metrics = result["metrics"]
+    if metrics:
+        lines += ["| C 平均绝对误差 | D 平均绝对误差 | 误差减少 |",
+                  "|---:|---:|---:|",
+                  f"| {metrics['C_mae_pp']:.4f} | {metrics['D_mae_pp']:.4f} | {metrics['improvement_pp']:+.4f} |",
+                  "", "单位为百分点。负的误差减少值表示 D 表现更差。"]
+    else:
+        lines.append("未报告误差，不能据此判断优化是否有效。")
+    lines += ["", f"## 候选细分（测试期命中 {counts['changed_test']} 条）", ""]
+    for kind, field in result["refinements"].items():
+        values = sorted(snapshot["D"]["concepts"][kind]["children"])
+        lines.append(f"- {kind} 按 {field} 区分 {'、'.join(values)}")
+    if not result["refinements"]:
+        lines.append("无候选细分。")
+    reasons = dict(no_accepted_event="无已复核通过事件", multiple_events="同一窗口有多个事件",
+                   unverified="缺少确认或证据", ambiguous_or_missing_role="角色不唯一或缺失",
+                   publication_mismatch="发布时间或来源不一致", incomplete_window="行情窗口不完整",
+                   cross_boundary="行情跨越分期边界", duplicate="重复记录", overlap="同证券响应窗口重叠")
+    if counts["excluded"]:
+        lines += ["", "## 排除记录", ""]
+        lines.extend(f"- {reasons[k]} {n} 条" for k, n in sorted(counts["excluded"].items()))
+    lines += ["", "本实验回顾未扣除市场基准的收盘价变化。数据版本及复核可能晚于报道，"
+              "结果不能证明语义准确率、可交易收益或因果关系。候选规则需经语义复核后才能用于上游。",
+              "", f"规则快照 `{result['snapshot_hash']}`"]
+    return "\n".join(lines) + "\n"
