@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .. import visualization
 from ..analysis.impact import analyze
+from ..analysis.fusion_reports import catalog, markdown, report as fusion_report
 from ..analysis.network import build_network
 from ..analysis.topics import build_topics
 from . import chat as assistant
@@ -94,7 +95,8 @@ def make_handler(report, workbench=None):
 
         def handle_data(self, chat=None):
             url = urlsplit(self.path)
-            if chat is not None or url.path in {"/api/research", "/api/graph/global", "/api/topics", "/api/events", "/api/datasets"}:
+            if chat is not None or url.path in {"/api/research", "/api/graph/global", "/api/topics", "/api/events", "/api/datasets",
+                                               "/api/reports", "/api/report"}:
                 query = parse_qs(url.query)
                 names = {}
                 try:
@@ -110,13 +112,29 @@ def make_handler(report, workbench=None):
                         key, names = "local", {"local":data["label"]}
                     revision = data.get("revision","local")
                     if url.path == "/api/datasets":
-                        return self.send(200,dict(names=names,key=key,revision=revision,chat_model=bool(model)))
+                        return self.send(200,dict(names=names,key=key,revision=revision,chat_model=bool(model),
+                                                  reports="fusion" in data))
                     if chat is not None:
                         if query.get("dataset")!=[key] or query.get("revision")!=[revision]:
                             return self.send(409,dict(error="数据已更新，请刷新后重新提问"))
                         return self.send(200,assistant.answer(data,chat,model))
                     if query.get("revision",[revision])[0]!=revision:
                         return self.send(409,dict(error="数据版本已变更，请刷新"))
+                    if url.path in {"/api/reports", "/api/report"}:
+                        if "fusion" not in data:
+                            return self.send(404, dict(error="请切换到融合图谱数据源"))
+                        if url.path == "/api/reports":
+                            return self.send(200, catalog(data["fusion"]))
+                        if len(query.get("aid", [])) + len(query.get("code", [])) != 1:
+                            return self.send(400, dict(error="请选择一篇新闻或一只股票"))
+                        try:
+                            value = fusion_report(data["fusion"], code=query.get("code", [None])[0],
+                                                  aid=query.get("aid", [None])[0])
+                        except KeyError:
+                            return self.send(404, dict(error="未找到对应的股票或新闻"))
+                        if query.get("format") == ["md"]:
+                            return self.send(200, markdown(value).encode(), "text/markdown; charset=utf-8")
+                        return self.send(200, value)
                     if url.path == "/api/events":
                         return self.send(200,analyze(data,query.get("aid",[""])[0]))
                 except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, StopIteration, sqlite3.Error):

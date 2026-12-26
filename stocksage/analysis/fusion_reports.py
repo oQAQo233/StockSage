@@ -36,3 +36,102 @@ def catalog(index):
                 articles=[dict(aid=aid, title=a["title"], date=a["published_at"][:10],
                                topics=a["technology_topics"], codes=list(a["windows"]), duplicate=a["duplicate_of"])
                           for aid, a in index["articles"].items()])
+
+
+def relation_text(c):
+    raw = f"{c['subject']} → {c['predicate']} → {c['object']}"
+    if c.get("source") and c.get("target"):
+        return f"{raw} ｜ 映射 {c['source']} → {c['relation_class']} → {c['target']}"
+    if c.get("subject_role"):
+        return f"{raw} ｜ {c['relation_class']} · 主语 {c['subject_role']} / 宾语 {c['object_role']}"
+    return raw
+
+
+def market_text(window):
+    if not window.get("anchor_date"):
+        return "缺少可对齐行情"
+    changes = window["post_close_change_pct"]
+    values = "，".join(f"{n} 根 {v:+.2f}%" if v is not None else f"{n} 根缺失" for n, v in changes.items())
+    ratio = window["anchor_volume_ratio_to_prior_5"]
+    volume = f"成交量为前五根均量的 {ratio:.2f} 倍" if ratio is not None else "量比缺失"
+    return f"{window['anchor_date']} 起，较 {window['baseline_date']} 收盘，{values}，{volume}"
+
+
+def report(index, *, code=None, aid=None):
+    if bool(code) == bool(aid):
+        raise ValueError("Specify exactly one stock or article")
+    stocks, articles = index["stocks"], index["articles"]
+    stock = stocks[code] if code else None
+    docs = [articles[i] for i in stock["articles"]] if stock else [articles[aid]]
+    title = f"{stock['name']} · {code}" if stock else docs[0]["title"]
+    overview, market, paths, gaps, claims, references = [], [], [], [], [], []
+    if stock:
+        bars = stock["bars"]
+        overview.append(f"直接关联 {len(docs)} 篇，间接候选 {len(stock['indirect'])} 篇。")
+        if bars:
+            date, last, volume = bars[-1]
+            market.append(f"{date} 收盘 {last:.2f} 元，成交量 {volume:,.0f} 股。")
+            if len(bars) > 1:
+                market.append(f"{bars[0][0]} 至 {date} 共 {len(bars)} 根未复权日线，区间变化 {(last/bars[0][1]-1)*100:+.2f}%。")
+        else:
+            gaps.append("本快照未覆盖该证券行情。")
+        if not docs:
+            gaps.append("本快照没有直接匹配该证券的新闻。")
+    else:
+        doc = docs[0]
+        overview.extend([f"{doc['published_at']} · {doc['source']}", doc["excerpt"]])
+        if doc["duplicate_of"]:
+            gaps.append(f"重复报道，原稿 {doc['duplicate_of']}，不重复计入个股报告。")
+        if not doc["windows"]:
+            gaps.append("没有直接证券匹配，未归入个股行情。")
+        if not doc["claims"]:
+            gaps.append("本篇无三元组，仅提供文本与主题。")
+        for key, label in [("name_candidates", "全称或代码待查"), ("ambiguous_names", "简称有歧义")]:
+            if doc[key]:
+                gaps.append(label + " · " + "、".join(x["name"] for x in doc[key]))
+    topics = sorted({t for a in docs for t in a["technology_topics"]})
+    if topics:
+        overview.append("报道涉及 " + "、".join(topics))
+    for a in docs:
+        ident = a["article_id"]
+        references.append(dict(aid=ident, title=a["title"], date=a["published_at"][:10], url=a["url"]))
+        for symbol, window in a["windows"].items():
+            if not code or symbol == code:
+                market.append(f"{stocks[symbol]['name']} {symbol} · {market_text(window)} [{ident}]")
+        for c in a["claims"]:
+            if code and not any(code in codes for codes in c["securities"].values()):
+                continue
+            claims.append(dict(c, aid=ident, text=relation_text(c)))
+    claims.sort(key=lambda c: (not c["securities"], c["disposition"] != "action"))
+    actions = [c for c in claims if c["disposition"] == "action"]
+    overview.append(f"共 {len(claims)} 条抽取关系，其中 {len(actions)} 条动作，尚未逐条复核。")
+    for a in ([articles[i] for i in stock["indirect"]] if stock else docs):
+        for path in a["indirect_candidates"]:
+            src = path["source"]
+            for symbol in path["ts_codes"]:
+                if code and symbol != code:
+                    continue
+                paths.append(dict(aid=a["article_id"], source_aid=src["article_id"], code=symbol,
+                                  triple_id=src["triple_id"], term=path["term"],
+                                  text=f"{a['title']} → 提及 {path['term']} ← {src['predicate']} ← {src['issuer']} ({symbol})"))
+    gaps.append("未接入财报。共现、候选路径和同期涨跌不能证明业务关系或因果。")
+    return dict(title=title, code=code, aid=aid, overview=overview, market=market, paths=paths,
+                claims=claims, references=references, gaps=gaps, topics=topics,
+                codes=[code] if stock else list(docs[0]["windows"]), as_of=index["as_of"],
+                run_id=index["run_id"], snapshot_hash=index["snapshot_hash"])
+
+
+def markdown(value):
+    def plain(text):
+        return re.sub(r"([\\*_\[\]<>#\x60])", r"\\\1", " ".join(text.splitlines()))
+    lines = ["# " + plain(value["title"]), "", "数据截止 " + value["as_of"]]
+    for name, rows in [
+        ("概览", value["overview"]), ("行情观察", value["market"]),
+        ("间接线索 · 待核查", [f"{p['text']} [{p['aid']} / {p['source_aid']} / {p['triple_id']}]" for p in value["paths"]]),
+        ("图谱关系", [f"{c['text']} [{c['aid']} / {c['triple_id']}] {c['quote']}" for c in value["claims"]]),
+        ("数据边界", value["gaps"]),
+        ("新闻来源", [f"{r['date']} {r['title']} [{r['aid']}] {r['url'] or ''}" for r in value["references"]]),
+    ]:
+        if rows:
+            lines.extend(["", "## " + name, ""] + ["- " + plain(row) for row in rows])
+    return "\n".join(lines + ["", "图谱批次 " + value["run_id"], "快照 " + value["snapshot_hash"], ""])

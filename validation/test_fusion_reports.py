@@ -26,3 +26,20 @@ class FusionReports(unittest.TestCase):
         claim = index["articles"]["a"]["claims"][0]
         self.assertEqual((claim["source"], claim["subject"], claim["quote"]), ("甲公司", "电池", "电池属于甲公司"))
         self.assertEqual(index["stocks"]["B"]["articles"], [])
+
+    def test_reports_do_not_promote_hints(self):
+        from stocksage.analysis.fusion_reports import report, markdown
+        index = sample()
+        path = dict(term="电池", ts_codes=["A"], source=dict(article_id="a", predicate="制造", issuer="甲公司", triple_id="t"))
+        index["articles"]["b"]["indirect_candidates"] = [path]
+        index["stocks"]["A"]["indirect"] = ["b"]
+        value = report(index, code="A")
+        self.assertIn("电池属于甲公司", markdown(value))
+        self.assertEqual(len(value["references"]), 1)
+        self.assertEqual(value["paths"][0]["source_aid"], "a")
+        other = report(index, aid="b")
+        self.assertEqual(other["codes"], [])
+        self.assertFalse(other["market"])
+        self.assertEqual(report(index, code="B")["claims"], [])
+        with self.assertRaises(ValueError):
+            report(index, aid="b", code="B")
