@@ -47,6 +47,18 @@ class FeedbackSamplesTest(unittest.TestCase):
         self.assertEqual(result["excluded"], {"cross_boundary": 1, "incomplete_window": 1})
         self.assertEqual([r["split"] for r in result["rows"]], ["test"])
 
+    def test_overlapping_windows_keep_earliest_publication_not_smallest_id(self):
+        first = report("2023-07-03", -1)
+        later = report("2023-07-03", 10)
+        item = later["news"][0]
+        item["news_id"] = later["windows"][0]["news_id"] = "000"
+        item["published_at"] = item["accepted_events"][0]["published_at"] = "2023-07-03T03:00:00Z"
+        later.pop("input_hash")
+        later["input_hash"] = digest(later)
+        result = sample([later, first])
+        self.assertEqual(result["excluded"], {"overlap": 1})
+        self.assertEqual(result["rows"][0]["change_pct"], -1)
+
 
 def experiment(test_sign=1, validation_sign=1, field="role"):
     reports = []

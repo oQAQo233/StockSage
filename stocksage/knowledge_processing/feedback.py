@@ -51,7 +51,8 @@ def feedback_samples(reports, validation_start, test_start, horizon=3):
             if event["article_id"] not in item["article_ids"] or published != instant(item["published_at"]):
                 excluded["publication_mismatch"] += 1
                 continue
-            date = published.astimezone(SHANGHAI).date().isoformat()
+            local = published.astimezone(SHANGHAI)
+            date = local.date().isoformat()
             window = windows[item["news_id"]]
             dates = [day(d) for d in window.get("reaction_observed_dates", [])[:horizon]]
             change = window["post_close_change_pct"][str(horizon)]
@@ -68,7 +69,8 @@ def feedback_samples(reports, validation_start, test_start, horizon=3):
             row = dict(ts_code=code, news_id=item["news_id"], article_id=event["article_id"],
                        event_id=event["event_id"], window_id=window["window_id"],
                        event_type=event["event_type"], state=event["state"], role=role,
-                       published_day=date, dates=dates, split=split, change_pct=change)
+                       published_at=local.isoformat(timespec="microseconds"), dates=dates,
+                       split=split, change_pct=change)
             key = (code, item["news_id"])
             if key in samples:
                 if samples[key] != row:
@@ -81,7 +83,7 @@ def feedback_samples(reports, validation_start, test_start, horizon=3):
     # Retain the earliest publication, never select by the magnitude of the response.
     occupied = set()
     rows = []
-    for row in sorted(samples.values(), key=lambda x: (x["published_day"], x["ts_code"], x["news_id"])):
+    for row in sorted(samples.values(), key=lambda x: (x["published_at"], x["ts_code"], x["news_id"])):
         keys = {(row["ts_code"], d) for d in row["dates"]}
         if occupied & keys:
             excluded["overlap"] += 1
