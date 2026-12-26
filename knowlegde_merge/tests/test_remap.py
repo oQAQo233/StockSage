@@ -203,6 +203,7 @@ class StoreTests(unittest.TestCase):
                 ("t4", "角色", "国籍", "荷兰"),
                 ("t5", "公司", "发布", "产品"),
                 ("t6", "噪声", "是", "噪声"),
+                ("t7", "整体", "包含", "部分"),
             ]
             conn.executemany("INSERT INTO source_triples VALUES (?,?,?,?,?,?,?)",
                              [(tid, s, p, o, "a1", "", "") for tid, s, p, o in triples])
@@ -213,6 +214,7 @@ class StoreTests(unittest.TestCase):
                 ("t4", "attribute", None, None, "other", "", 0, None, None, None, 0.8, ""),
                 ("t5", "action", "CreateAction", "https://schema.org/CreateAction", None, None, 0, "agent", "result", "urn:newskg:action:t5", 0.9, ""),
                 ("t6", "other", None, None, None, None, 0, None, None, None, 0.2, ""),
+                ("t7", "state", "hasPart", "https://schema.org/hasPart", None, None, 1, None, None, None, 0.9, ""),
             ]
             conn.executemany(
                 "INSERT INTO triple_remap(triple_id,disposition,relation_class,relation_uri,attribute_class,"
@@ -224,14 +226,25 @@ class StoreTests(unittest.TestCase):
             store.ensure_schema(conn)
             store.ensure_schema(conn)  # 幂等
             disps = dict(conn.execute("SELECT disposition,COUNT(*) FROM triple_remap GROUP BY disposition").fetchall())
-            self.assertEqual(disps, {"property": 3, "action": 1, "other": 2})
+            self.assertEqual(disps, {"property": 4, "action": 1, "other": 2})
             rows = {r["triple_id"]: r for r in conn.execute("SELECT * FROM triple_remap")}
+            self.assertEqual((rows["t1"]["reverse"], rows["t7"]["reverse"]), (0, 1))
             self.assertEqual((rows["t2"]["relation_class"], rows["t2"]["relation_uri"]),
                              ("alternateName", "https://schema.org/alternateName"))
             self.assertEqual((rows["t3"]["relation_class"], rows["t3"]["relation_uri"]),
                              ("additionalProperty", "https://schema.org/additionalProperty"))
             kinds = dict(conn.execute("SELECT edge_kind,COUNT(*) FROM relation_edges GROUP BY edge_kind").fetchall())
-            self.assertEqual(kinds, {"property": 2, "action_role": 2, "property_value": 1, "property_value_field": 2})
+            self.assertEqual(kinds, {"property": 3, "action_role": 2, "property_value": 1, "property_value_field": 2})
+            e1 = conn.execute(
+                "SELECT source,predicate,target FROM relation_edges WHERE triple_id='t1'"
+            ).fetchone()
+            self.assertEqual((e1["source"], e1["predicate"], e1["target"]),
+                             ("甲", "https://schema.org/worksFor", "乙"))
+            e7 = conn.execute(
+                "SELECT source,predicate,target FROM relation_edges WHERE triple_id='t7'"
+            ).fetchone()
+            self.assertEqual((e7["source"], e7["predicate"], e7["target"]),
+                             ("部分", "https://schema.org/hasPart", "整体"))
             self.assertNotIn("attribute_class", rows["t1"].keys())
             conn.close()
 

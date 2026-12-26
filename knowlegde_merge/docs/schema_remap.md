@@ -49,7 +49,7 @@ Schema.org Property（20 个，统一词表；schema.org 不区分“数据属�
 > 旧版 v1 曾把 `attribute`（属性/限定）单列为第四种处置，并把 `PropertyValue`
 > 当作属性名放进同一张表。这违反“全用 Schema.org”的约束。v2 已删掉 `attribute`
 > 处置、`attribute_class/attribute_uri` 字段和本地 `other` 属性类；已有 v1 输出库
-> 在打开时自动迁移（`state`→`property`；`attribute` 中 5 个取值型属性→`property`；
+> 在打开时自动迁移（`state`→`property`，并保留原 `reverse` 方向；`attribute` 中 5 个取值型属性→`property`；
 > `PropertyValue`→`additionalProperty` 并生成 PropertyValue 节点；`attribute` 中的
 > `other`→`other`），不重新调用模型。新提示词版本为 `schema-remap-v2`，只在今后
 > 继续请求或 `--force` 重跑时使用。

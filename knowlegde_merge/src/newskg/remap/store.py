@@ -172,7 +172,9 @@ def _migrate_legacy_schema(conn: sqlite3.Connection) -> None:
         object_role = r["object_role"]
         action_node = r["action_node"]
         if disposition == "state":
-            disposition, reverse = "property", (1 if relation_class in vocab.REVERSIBLE_PROPERTIES else 0)
+            disposition = "property"
+            # 保留模型在 v1 中给出的方向判断；不能按属性类别一律翻转。
+            reverse = 1 if (reverse and relation_class in vocab.REVERSIBLE_PROPERTIES) else 0
         elif disposition == "attribute":
             attr = (r["attribute_class"] or "").strip()
             subject_role = object_role = action_node = None
