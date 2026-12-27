@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 
 from ..analysis.fusion_reports import report, relation_text
 from ..analysis.graph_query import find_path
+from ..analysis.briefing import briefing
 
 
 def search_graph(index, term):
@@ -48,6 +49,8 @@ def retrieve_report(index, ctx, question):
         elif token.upper() in stocks:
             code, aid = token.upper(), None
     value = report(index, aid=aid, code=code)
+    if re.search("分析|行情|报告|股价|涨跌|成交|量比|表现|影响|离职|履历|任职", question) and "路径" not in question:
+        return briefing(index, value)
     facts = [value["title"], *value["overview"]]
     if value["codes"]:
         facts.append("直接证券：" + "、".join(stocks[k]["name"]+" "+k for k in value["codes"]))

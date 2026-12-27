@@ -1,0 +1,49 @@
+import unittest
+
+from stocksage.workbench.chat import answer
+from validation.test_fusion_reports import sample
+
+
+class BriefingTests(unittest.TestCase):
+    def setUp(self):
+        self.data = {"fusion": sample()}
+        self.index = self.data["fusion"]
+        self.doc = self.index["articles"]["a"]
+        self.payload = dict(context=dict(page="reports", code="A"), question="分析关联股票与行情")
+        self.doc["windows"]["A"] = dict(anchor_date="2026-11-02", baseline_date="2026-10-30",
+            post_close_change_pct={"1": 0, "3": -1.5, "5": None}, anchor_volume_ratio_to_prior_5=None,
+            gaps=["intraday_publication_pre_news_activity_included"])
+
+    def test_same_window_and_cooperation_are_grouped(self):
+        self.doc.update(title="甲公司与乙方签署战略合作协议", excerpt="甲公司正式宣布合作。")
+        self.index["articles"]["b"] = dict(self.doc, article_id="b", title="乙方 与甲公司达成战略合作")
+        self.index["stocks"]["A"]["articles"].append("b")
+        result = answer(self.data, self.payload)
+        text = result["answer"]
+        self.assertEqual(text.count("正式宣布合作"), 1)
+        self.assertEqual(text.count("-1.50%"), 1)
+        self.assertIn("+0.00% / -1.50% / 缺失", text)
+        self.assertIn("量比 缺失", text)
+        self.assertIn("盘中发布", text)
+        self.assertIn("[1][2]", text)
+        self.assertEqual(len(result["sources"]), 2)
+        self.assertNotIn("about", text)
+
+    def test_prior_employer_and_unconfirmed_news(self):
+        self.doc.update(title="乙公司负责人被曝离职", excerpt="消息称乙公司张某近期离职。乙公司暂无回应。")
+        self.doc["claims"][0].update(subject="张某", predicate="离职", object="甲公司",
+                                     quote="今年上半年，张某从甲公司离职。")
+        text = answer(self.data, self.payload)["answer"]
+        self.assertIn("乙公司张某近期离职", text)
+        self.assertIn("今年上半年", text)
+        self.assertIn("尚待确认", text)
+        self.assertNotIn("张某 → 离职", text)
+
+    def test_unrelated_lead_and_no_window(self):
+        self.doc.update(title="甲公司新产品上市", excerpt="2005年其他产品正式上市。", windows={"A": {}})
+        text = answer(self.data, self.payload)["answer"]
+        self.assertNotIn("2005", text)
+        self.assertIn("甲公司新产品上市", text)
+        self.assertIn("缺少可用行情", text)
+        self.payload["context"] = dict(page="reports", aid="b")
+        self.assertIn("没有直接匹配证券", answer(self.data, self.payload)["answer"])
