@@ -48,3 +48,26 @@ class EvidenceTests(unittest.TestCase):
         articles = self.capture()["articles"]
         self.assertEqual([a["article_id"] for a in articles],["b"])
         self.assertEqual(articles[0]["body"],self.index["articles"]["b"]["body"])
+
+    def test_each_article_rejects_omissions_duplicates_and_foreign_evidence(self):
+        self.payload.update(context=dict(page="research",code="A",aid="a"),question="分析甲公司在每个新闻的角色")
+        for key in ("1","2","3","4"):
+            self.index["articles"][key]["body"] = "甲公司生产电池"+key
+        row = dict(article_id="1",role="制造方",quote="甲公司生产电池1",triple_id="1")
+        repeated = dict(row,article_id="2",triple_id="2",quote="甲公司生产电池2")
+        self.model.return_value = json.dumps([row,repeated,repeated,dict(row,article_id="3",triple_id="3"),
+                                              dict(row,article_id="4",quote="甲公司生产电池4")])
+        result = answer(self.data,self.payload,self.model)
+        self.assertIn("1/9",result["answer"])
+        self.assertEqual(result["answer"].count("本地补齐"),8)
+        self.assertEqual([s["article_id"] for s in result["sources"]],self.index["stocks"]["A"]["articles"])
+
+    def test_cooperation_and_historical_employment(self):
+        self.payload["question"] = "甲公司每篇报道分别是什么角色"
+        a = self.index["articles"]["a"]
+        a["body"] = "乙方与甲公司正式签署战略合作协议。"
+        a["claims"][0].update(predicate="签订",securities={"subject":["A"]})
+        self.index["articles"]["1"]["claims"][0].update(predicate="离职",quote="去年张某从甲公司离职。")
+        text = answer(self.data,self.payload)["answer"]
+        self.assertIn("合作签约方",text)
+        self.assertIn("历史雇主",text)
