@@ -1,5 +1,11 @@
 {
   "sources": {
+    "dbpedia": {
+      "name": "DBpedia 融合图谱 · 事件待复核",
+      "kind": "json",
+      "path": "../output/dbpedia/fusion/workbench.json",
+      "optional": true
+    },
     "fusion": {
       "name": "融合图谱 · 科技新闻",
       "kind": "sqlite",
