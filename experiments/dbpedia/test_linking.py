@@ -1,9 +1,19 @@
 import unittest
 
 from .linking import decide, paragraphs
+from .evaluate_links import predict
 
 
 class LinkingTest(unittest.TestCase):
+    def test_text_only_validation_has_no_symbol_labels_as_input(self):
+        entries = [("000001.SZ", "甲集团", "甲集团股份有限公司", "Company"),
+                   ("000002.SZ", "乙方", "乙方股份有限公司", None)]
+        matches = dict(predict(entries, "乙方", "甲集团发布产品。乙方在场。"))
+        self.assertEqual(list(matches), ["000001.SZ"])
+        self.assertEqual(matches["000001.SZ"]["quote"], "甲集团发布产品")
+        self.assertEqual(dict(predict(entries, "乙方股份有限公司", ""))["000002.SZ"]["method"],
+                         "full_name")
+
     def test_corporate_evidence_and_ownership_direction(self):
         def check(line, claims=()):
             return decide("甲集团", None, None, "000001.SZ", "review", True, claims, [line])
