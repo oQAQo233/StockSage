@@ -22,8 +22,10 @@ class BriefingTests(unittest.TestCase):
         text = result["answer"]
         self.assertEqual(text.count("正式宣布合作"), 1)
         self.assertEqual(text.count("-1.50%"), 1)
-        self.assertIn("+0.00% / -1.50% / 缺失", text)
-        self.assertIn("量比 缺失", text)
+        self.assertIn("| 1 日 | 3 日 | 5 日 | 量比 |", text)
+        self.assertIn("| +0.00% | -1.50% | 缺失 | 缺失 |", text)
+        self.assertIn("2 篇共享", text)
+        self.assertIn("经营假设与后续验证", text)
         self.assertIn("盘中发布", text)
         self.assertIn("[1][2]", text)
         self.assertEqual(len(result["sources"]), 2)
@@ -73,6 +75,22 @@ class BriefingTests(unittest.TestCase):
         self.assertIn("首次公开披露时间未核实", text)
         self.assertIn("2026-11-05 17:00 后续报道", text)
         self.assertIn("2026-11-06", text)
+        self.assertIn("后续报道 [2] | 2026-11-06 | 2026-11-05", text)
+        self.assertIn("当日报道 [1] | 2026-11-02 | 2026-10-30", text)
+        self.assertIn("订单", text)
+        self.assertIn("毛利率", text)
+        self.assertLess(text.index("3 日累计下跌"), text.index("事件与行情对照"))
+
+    def test_aggregate_counts_distinct_windows_with_data(self):
+        self.index["articles"]["b"] = dict(self.doc, article_id="b", title="甲公司否认供应传言",
+            windows={"A":dict(self.doc["windows"]["A"], anchor_date="2026-11-04",
+                              baseline_date="2026-11-03", post_close_change_pct={"3":None})})
+        self.index["stocks"]["A"]["articles"].append("b")
+        text = answer(self.data, self.payload)["answer"]
+        self.assertIn("1 个可计算的对齐日", text)
+        self.assertIn("传言澄清 [2]", text)
+        self.assertIn("交付进度", text)
+        self.assertIn("缺失 | 缺失 | 缺失", text)
 
     def test_uncertain_launch_is_not_dated(self):
         from datetime import date

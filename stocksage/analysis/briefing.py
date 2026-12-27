@@ -25,6 +25,22 @@ def _percent(value):
     return "缺失" if value is None else f"{value:+.2f}%"
 
 
+def _business_question(title, lead, parties):
+    """Describe what to measure, without attributing realized results to news."""
+    if re.search("澄清|辟谣|不实|否认", title):
+        return "传言澄清", "若实际供应或交付未受影响，后续公告、生产计划和交付进度应相互吻合。"
+    if re.search("拟|将于|计划|或将|据传|被曝", title):
+        return "", ""
+    if parties:
+        name = "与".join(parties.groups())
+        if re.search("车机|智驾|手车|座舱", title+lead):
+            return name+"智能化合作", "若合作从协议走向应用，可跟踪上线功能、适配车型数量和用户使用率。"
+        return name+"战略合作", "若协议转化为业务，后续应能看到具体项目、订单或交付披露。"
+    if re.search("海外|中东|出海|国际市场", title+lead) and re.search("发布|亮相|首发|上市", title+lead):
+        return "海外发布", "若当地渠道能承接需求，可对照海外销量、平均售价和渠道覆盖，检验高端产品的接受度。"
+    return "", ""
+
+
 def briefing(index, value):
     articles, stocks = index["articles"], index["stocks"]
     code, aid = value["code"], value["aid"]
@@ -33,7 +49,10 @@ def briefing(index, value):
         grouped[c["aid"]].append(c)
     sources, events, history, hints = [], {}, [], []
     issuer = stocks[code]["name"] if code else ""
+    company = issuer or (stocks[value["codes"][0]]["name"] if len(value["codes"]) == 1 else "")
     dated = defaultdict(list)
+    observations = {}
+    labels = {}
     windows = defaultdict(list)
     missing = set()
     intraday = False
@@ -60,19 +79,25 @@ def briefing(index, value):
             if past:
                 if not re.search("近期|近日|日前", s) or not re.search("离职|辞任|辞职", s):
                     continue
-            elif issuer not in s or not re.search("上市|发布|合作|签署|回应|宣布", s):
+            elif not company or company not in s or not re.search("上市|发布|合作|签署|回应|宣布", s):
                 continue
             lead = s.strip()
             break
         ref = cite(key, "新闻图谱", f"发稿 {published:%Y-%m-%d %H:%M} 北京时间 · {len(claims)} 条关系 · {detail}",
                    (lead or excerpt[:220]) + "\n" + (past or next((c["quote"] for c in claims if c["quote"]), "")))
-        company = issuer or (stocks[value["codes"][0]]["name"] if len(value["codes"]) == 1 else "")
         launch = launch_evidence(doc, company, day)
         if launch:
             model, occurred, quote = launch
             sources[-1]["quote"] = quote
             dated[model, occurred].append((published, ref, title))
+            phase = "后续报道" if day > occurred else "当日报道"
+            labels[ref] = f"{model}上市·{phase}"
+            metric = ("若定价带动需求，可跟踪订单、销量和交付；若折扣加深，还需结合单车毛利率判断增量质量。"
+                      if re.search("车型|轿车|汽车|新车|座驾|SUV", title+excerpt)
+                      else "若定价提升竞争力，可跟踪订单、实际销量与产品毛利率是否同步改善。")
+            observations.setdefault(model+"上市", metric)
         elif past:
+            labels[ref] = "人事消息·历史任职"
             pending = "消息尚待确认。" if re.search("暂无回应|尚未回应|据市场消息|被曝", excerpt+title) else ""
             history.append(f"{day} 报道「{lead or title}」{ref} {pending}履历原文「{past}」{ref} 过往离职不计作当期变动。")
         else:
@@ -81,6 +106,18 @@ def briefing(index, value):
             parties = re.search(r"([\w·]+)与([\w·]+?)(?:正式)?(?:达成|签署)战略合作", re.sub(r"\s", "", title))
             event_key = (day, tuple(sorted(parties.groups()))) if parties else (day, title)
             text = lead or title
+            label, metric = _business_question(title, lead, parties) if company and company in title else ("", "")
+            if label == "海外发布":
+                products = [c[side] for c in doc["claims"] for side in ("subject","object")
+                            if c.get(side+"_type")=="ProductModel" and c[side] in title]
+                label = max(products, key=len, default="") + label
+            if label == "传言澄清" and re.search("智驾|驾驶", title):
+                label = "智驾传言澄清"
+            if metric:
+                observations[label] = metric
+                if len(text)>56:
+                    text = title
+            labels[ref] = label or (title.split("，")[0][:28] if named else "背景提及")
             if not named and not lead:
                 sentences = (_sentence(c["quote"], issuer) for c in claims)
                 text = next((s for s in sentences if 0 < len(s) <= 100), "")
@@ -105,28 +142,41 @@ def briefing(index, value):
         changes = window["post_close_change_pct"]
         ratio = window.get("anchor_volume_ratio_to_prior_5")
         volume = "缺失" if ratio is None else f"{ratio:.2f} 倍"
-        returns = " / ".join(_percent(changes.get(str(n))) for n in (1, 3, 5))
-        refs = "".join(ref for _, ref in items)
-        lines.append(f"{stocks[symbol]['name']} {date}（基准 {window['baseline_date']}）{returns}，量比 {volume} {refs}")
+        returns = " | ".join(_percent(changes.get(str(n))) for n in (1, 3, 5))
+        by_label = defaultdict(list)
+        for _, ref in items:
+            by_label[labels[ref]].append(ref)
+        label = "、".join(name+" "+"".join(ids) for name, ids in by_label.items())
+        if len(items)>1:
+            label += f"（{len(items)} 篇共享）"
+        if not code:
+            label = stocks[symbol]["name"]+" · "+label
+        label = label.replace("|", "｜").replace("\n"," ")
+        lines.append(f"| {label} | {date} | {window['baseline_date']} | {returns} | {volume} |")
 
-    heading = value["title"]
-    if dated:
-        heading += "。报道涉及" + "、".join(dict.fromkeys(model+"上市" for model, _ in dated))
-    elif ranked and code:
-        first = ranked[0]
-        heading += f"。{first['day']} 报道「{first['text']}」" + "".join(first["refs"])
-    if not code and value["codes"]:
-        heading += "。直接关联 " + "、".join(stocks[k]["name"]+" "+k for k in value["codes"])
-    if not code:
-        heading += " [1]"
-    if lines:
-        heading += "。最近对齐行情（1/3/5 个观测交易日）为 " + lines[0]
+    heading = "**核心结论**　"+value["title"]
+    if code:
+        if observations:
+            heading += "。重点关注" + "、".join(observations) + "。"
+        elif ranked:
+            heading += "。近期报道涉及「"+ranked[0]["text"]+"」"+"".join(ranked[0]["refs"])+"。"
+        bars = stocks[code]["bars"]
+        if len(bars)>1:
+            heading = heading.rstrip("。") + "。" + value["market"][1]
+        moves = [items[0][0]["post_close_change_pct"].get("3") for items in windows.values()]
+        valid = [v for v in moves if v is not None]
+        if valid:
+            heading += (f"{len(valid)} 个可计算的对齐日中，3 日累计下跌 {sum(v<0 for v in valid)} 次，"
+                        f"上涨 {sum(v>0 for v in valid)} 次，持平 {valid.count(0)} 次。窗口可能重叠，不能分离单条新闻的影响。")
     else:
-        heading += "。暂无可对齐的直接证券行情。"
+        heading += " [1]"
+        if value["codes"]:
+            heading += "。直接关联 " + "、".join(stocks[k]["name"]+" "+k for k in value["codes"])
+    if not lines:
+        heading = heading.rstrip("。")+"。暂无可对齐的直接证券行情。"
     facts = [heading]
     if code:
-        bars = stocks[code]["bars"]
-        facts.extend(value["market"][:min(2,len(bars))])
+        facts.extend(value["market"][:min(1,len(bars))])
         if not bars:
             facts.append("本快照未覆盖该证券行情。")
         if not value["references"]:
@@ -135,26 +185,29 @@ def briefing(index, value):
         facts.append("重复稿，不重复计入个股报告。")
     elif not history and not dated:
         facts.append("**原文摘录**　" + (articles[aid]["excerpt"] or "暂无正文") + " [1]")
+    if dated or history or (code and any(e["named"] for e in ranked)):
+        facts.append("**重要事件与报道**　日期默认指北京时间发稿日。未列明的发生日、首次披露时间均未核实。")
     for (model, occurred), reports in dated.items():
         rows = [f"**{model}上市**　报道所述发生日 {occurred}，首次公开披露时间未核实。"]
         for published, ref, title in sorted(reports):
             phase = "后续报道" if published.date() > occurred else "当日报道"
             rows.append(f"- {published:%Y-%m-%d %H:%M} {phase} · {title} {ref}")
         facts.append("\n".join(rows))
+    if code:
+        for event in (ranked if observations else ranked[1:]):
+            if event["named"]:
+                facts.append(f"- {event['day']} · {event['text']} " + "".join(event["refs"]))
+    if history:
+        facts.extend(history)
     if lines:
-        facts.append("**报道与行情**　按北京时间发布后首个可见收盘日对齐，以前一收盘为基准。依次列未复权 1/3/5 日累计变化，量比为当日成交量相对前五日均量。")
-        facts.extend("- " + line for line in lines[1:])
+        facts.append("**事件与行情对照**　按发稿后首个可见收盘日对齐，后续报道窗口不能代表首次披露反应。")
+        facts.append("\n".join(["| 报道与证据 | 对齐日 | 基准日 | 1 日 | 3 日 | 5 日 | 量比 |",
+                                "|---|---|---|---:|---:|---:|---:|", *lines]))
+        facts.append("相对前一收盘计算未复权累计变化，按有观测的日线计数。量比为对齐日成交量除以前五根日线均量。")
         if intraday:
             facts.append("盘中发布的报道包含当日发布前的交易。")
     if missing:
         facts.append("部分报道缺少可用行情窗口：" + "、".join(sorted(missing)))
-    start = 0 if dated else 1
-    if len(ranked)>start:
-        facts.append("**其他报道**　日期为发稿日，同一事项的多篇报道不视为独立印证。")
-        for event in ranked[start:]:
-            facts.append(f"- {event['day']} · {event['text']} " + "".join(event["refs"]))
-    if history:
-        facts.extend(["**履历与当期消息**", *history])
 
     for path in value["paths"][:3]:
         term = path["term"]
@@ -171,10 +224,10 @@ def briefing(index, value):
         facts.extend(["**间接线索**　仅由同名技术或产品连接，不能据此确认供应、研发归属或新增订单。", *hints])
     if not code and not value["codes"]:
         facts.append("该文没有直接匹配证券。")
-    if lines:
-        moves = [items[0][0]["post_close_change_pct"].get("3") for items in windows.values()]
-        valid = [v for v in moves if v is not None]
-        if code and valid:
-            facts.append(f"**综合观察**　{len(valid)} 个可计算的对齐日中，3 日累计下跌 {sum(v<0 for v in valid)} 次，上涨 {sum(v>0 for v in valid)} 次。同日只计一次，窗口可能重叠。")
+    if observations:
+        facts.append("**经营假设与后续验证**　以下指标尚未核实。")
+        for label, metric in observations.items():
+            refs = "".join(ref for ref, name in labels.items() if name.split("·")[0]==label)
+            facts.append(f"- {label} {refs} · {metric}")
     facts.append("缺少行业基准与财报，不能据此判定超额收益、股价成因或盈利变化。")
     return facts, sources

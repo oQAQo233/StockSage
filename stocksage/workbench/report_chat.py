@@ -9,7 +9,7 @@ from ..analysis.briefing import briefing
 
 def wants_briefing(question):
     return (not question.startswith("全图检索") and "路径" not in question
-            and bool(re.search("分析|行情|报告|股价|涨跌|成交|量比|表现|影响|离职|履历|任职", question)))
+            and bool(re.search("分析|行情|报告|股价|涨跌|成交|量比|表现|影响|离职|履历|任职|首次披露|首次公开|上市时间|何时上市|什么时候上市|经营假设|跟踪指标", question)))
 
 
 def supported_format(text, refs):

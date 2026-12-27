@@ -39,6 +39,10 @@ p{margin:6px 0;white-space:pre-wrap}
 .markdown table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;font-variant-numeric:tabular-nums}
 .markdown :is(th,td){padding:5px 9px;border-bottom:1px solid #deeaed;min-width:5em;overflow-wrap:normal}
 .markdown th{background:#dfefec;color:#115749;white-space:nowrap}
+#dialog:has(.answer table){width:min(860px,calc(100vw - 32px));height:min(790px,calc(100dvh - 96px))}
+.answer table:has(th:nth-child(7)) td:first-child{min-width:12em}
+.answer table:has(th:nth-child(7)) td:not(:first-child){white-space:nowrap;text-align:right}
+.answer table:has(th:nth-child(7)) th:not(:first-child){text-align:right}
 .markdown tbody tr:last-child td{border:0}
 .markdown .align-right{text-align:right}
 .markdown .align-center{text-align:center}

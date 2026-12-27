@@ -212,7 +212,9 @@ def answer(data, payload, model=None):
         if brief:
             prompt += ("行情和事件清单已由程序生成。只补充一至三句业务解读，每句在句号前引用对应原文编号如[1]。"
                        "不要重复数字或涨跌幅。识别历史雇主、当前主体与消息确认程度。"
-                       "同一事件重复报道不算独立印证。产品同名不能证明供应关系或订单。证据不足返回空字符串。")
+                       "同一事件重复报道不算独立印证。区分发生、首次公开、发稿和行情对齐时间。"
+                       "不可把报道窗口当成首次披露反应。经营假设不是已实现业绩。"
+                       "产品同名不能证明供应关系或订单。证据不足返回空字符串。")
         try:
             text=model([dict(role="system",content=prompt),
                 dict(role="user",content=json.dumps(dict(question=q,history=history,page=ctx["page"],
