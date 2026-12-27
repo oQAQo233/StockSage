@@ -58,3 +58,27 @@ class BriefingTests(unittest.TestCase):
             self.assertNotIn(bad, fallback["answer"])
             self.assertIn("-1.50%", fallback["answer"])
             self.assertIn("本地查询", fallback["mode"])
+
+    def test_launch_reports_are_not_disclosures(self):
+        claim = dict(self.doc["claims"][0], subject="全新星光 07", subject_type="ProductModel",
+                     quote="今晚上市的甲公司星光 07，采用新电池。")
+        self.doc.update(title="甲公司星光 07 上市", claims=[claim], excerpt=claim["quote"])
+        later = dict(claim, subject="第二代星光07", quote="11月1日，甲公司第二代星光07正式上市。")
+        self.index["articles"]["b"] = dict(self.doc, article_id="b", title="甲公司第二代星光07正式上市",
+            published_at="2026-11-05T09:00:00Z", claims=[later], excerpt=later["quote"],
+            windows={"A":dict(self.doc["windows"]["A"], anchor_date="2026-11-06", baseline_date="2026-11-05")})
+        self.index["stocks"]["A"]["articles"].append("b")
+        text = answer(self.data, self.payload)["answer"]
+        self.assertEqual(text.count("报道所述发生日 2026-11-01"), 1)
+        self.assertIn("首次公开披露时间未核实", text)
+        self.assertIn("2026-11-05 17:00 后续报道", text)
+        self.assertIn("2026-11-06", text)
+
+    def test_uncertain_launch_is_not_dated(self):
+        from datetime import date
+        from stocksage.analysis.event_timing import launch_evidence
+        self.doc.update(title="甲公司星光07上市", claims=[dict(subject_type="ProductModel",subject="星光07",quote="")])
+        for excerpt in ["星光07预计11月1日上市", "星光07于11月9日上市", "2月30日星光07上市",
+                        "昨天星光07上市", "11月1日星光07上市。11月2日星光07上市。"]:
+            self.doc["excerpt"] = excerpt
+            self.assertIsNone(launch_evidence(self.doc, "甲公司", date(2026,11,5)))

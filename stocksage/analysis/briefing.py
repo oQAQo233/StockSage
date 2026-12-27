@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import re
 
 from .fusion_reports import relation_text
+from .event_timing import launch_evidence
 
 
 def _sentence(text, term):
@@ -32,6 +33,7 @@ def briefing(index, value):
         grouped[c["aid"]].append(c)
     sources, events, history, hints = [], {}, [], []
     issuer = stocks[code]["name"] if code else ""
+    dated = defaultdict(list)
     windows = defaultdict(list)
     missing = set()
     intraday = False
@@ -46,7 +48,8 @@ def briefing(index, value):
         key = item["aid"]
         doc, claims = articles[key], grouped[key]
         title = doc["title"] or "无标题报道"
-        day = datetime.fromisoformat(doc["published_at"]).astimezone(timezone(timedelta(hours=8))).date()
+        published = datetime.fromisoformat(doc["published_at"]).astimezone(timezone(timedelta(hours=8)))
+        day = published.date()
         past = _history(claims)
         detail = "；".join(dict.fromkeys(relation_text(c) for c in claims[:3]))
         excerpt = doc["excerpt"]
@@ -61,9 +64,15 @@ def briefing(index, value):
                 continue
             lead = s.strip()
             break
-        ref = cite(key, "新闻图谱", f"{day} · {len(claims)} 条关系 · {detail}",
+        ref = cite(key, "新闻图谱", f"发稿 {published:%Y-%m-%d %H:%M} 北京时间 · {len(claims)} 条关系 · {detail}",
                    (lead or excerpt[:220]) + "\n" + (past or next((c["quote"] for c in claims if c["quote"]), "")))
-        if past:
+        company = issuer or (stocks[value["codes"][0]]["name"] if len(value["codes"]) == 1 else "")
+        launch = launch_evidence(doc, company, day)
+        if launch:
+            model, occurred, quote = launch
+            sources[-1]["quote"] = quote
+            dated[model, occurred].append((published, ref, title))
+        elif past:
             pending = "消息尚待确认。" if re.search("暂无回应|尚未回应|据市场消息|被曝", excerpt+title) else ""
             history.append(f"{day} 报道「{lead or title}」{ref} {pending}履历原文「{past}」{ref} 过往离职不计作当期变动。")
         else:
@@ -101,7 +110,9 @@ def briefing(index, value):
         lines.append(f"{stocks[symbol]['name']} {date}（基准 {window['baseline_date']}）{returns}，量比 {volume} {refs}")
 
     heading = value["title"]
-    if ranked and code:
+    if dated:
+        heading += "。报道涉及" + "、".join(dict.fromkeys(model+"上市" for model, _ in dated))
+    elif ranked and code:
         first = ranked[0]
         heading += f"。{first['day']} 报道「{first['text']}」" + "".join(first["refs"])
     if not code and value["codes"]:
@@ -122,8 +133,14 @@ def briefing(index, value):
             facts.append("本快照没有直接匹配该证券的新闻。")
     elif articles[aid]["duplicate_of"]:
         facts.append("重复稿，不重复计入个股报告。")
-    elif not history:
+    elif not history and not dated:
         facts.append("**原文摘录**　" + (articles[aid]["excerpt"] or "暂无正文") + " [1]")
+    for (model, occurred), reports in dated.items():
+        rows = [f"**{model}上市**　报道所述发生日 {occurred}，首次公开披露时间未核实。"]
+        for published, ref, title in sorted(reports):
+            phase = "后续报道" if published.date() > occurred else "当日报道"
+            rows.append(f"- {published:%Y-%m-%d %H:%M} {phase} · {title} {ref}")
+        facts.append("\n".join(rows))
     if lines:
         facts.append("**报道与行情**　按北京时间发布后首个可见收盘日对齐，以前一收盘为基准。依次列未复权 1/3/5 日累计变化，量比为当日成交量相对前五日均量。")
         facts.extend("- " + line for line in lines[1:])
@@ -131,9 +148,10 @@ def briefing(index, value):
             facts.append("盘中发布的报道包含当日发布前的交易。")
     if missing:
         facts.append("部分报道缺少可用行情窗口：" + "、".join(sorted(missing)))
-    if len(ranked)>1:
+    start = 0 if dated else 1
+    if len(ranked)>start:
         facts.append("**其他报道**　日期为发稿日，同一事项的多篇报道不视为独立印证。")
-        for event in ranked[1:]:
+        for event in ranked[start:]:
             facts.append(f"- {event['day']} · {event['text']} " + "".join(event["refs"]))
     if history:
         facts.extend(["**履历与当期消息**", *history])
