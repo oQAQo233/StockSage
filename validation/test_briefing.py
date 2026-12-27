@@ -5,6 +5,40 @@ from validation.test_fusion_reports import sample
 
 
 class BriefingTests(unittest.TestCase):
+    def article(self, title, lines):
+        from stocksage.analysis.fusion_reports import evidence_passages
+        self.index["articles"]["b"].update(title=title, excerpt=" ".join(lines)[:360],
+            passages=evidence_passages(lines,title))
+        self.payload.update(context=dict(page="reports",aid="b"),question="分析当前新闻的金融事件")
+        return answer(self.data,self.payload)
+
+    def test_unlinked_organization_uses_late_passages(self):
+        lines = ["有消息称，甲公司正在推动产研融合。", "有关背景。"*80,
+                 "跨职能打绩效是可能情况。", "若能由AI实现也可以独立交付，需负责人同意。目前部分部门响应。",
+                 "此前已在局部试点，目前旅游、机票等部门响应。", "截至发稿，甲公司暂未得到回复。"]
+        result = self.article("甲公司被曝推动产研融合", lines)
+        text = result["answer"]
+        for fragment in ("若能由AI实现", "局部试点", "尚待核实", "可能安排", "缺陷率", "反向风险"):
+            self.assertIn(fragment, text)
+        self.assertEqual(text.count("没有直接匹配证券"), 1)
+        self.assertNotIn("原文摘录", text)
+        self.assertNotIn("财报", text)
+        self.assertEqual(len(result["sources"]), len(lines))
+        for ref in result["sources"]:
+            self.assertEqual(ref["quote"], lines[ref["paragraph"]-1])
+
+    def test_denial_confirmation_and_non_business_article(self):
+        title = "甲公司组织架构调整"
+        verified = self.article(title, ["甲公司正式确认将于近期开展试点。"])["answer"]
+        self.assertIn("报道所引确认", verified)
+        self.assertNotIn("已实施", verified)
+        denied = self.article(title, ["甲公司否认已经开始局部试点。"])["answer"]
+        self.assertIn("报道所载否认", denied)
+        self.assertNotIn("经营影响假设", denied)
+        ordinary = self.article("周末观星指南", ["本周末可在郊外观看流星雨。"])["answer"]
+        self.assertNotIn("经营", ordinary)
+        self.assertNotIn("行情窗口", ordinary)
+
     def test_evidence_budget_preserves_late_response_and_scope(self):
         from stocksage.analysis.fusion_reports import evidence_passages
         lines = ["# 测试", "某公司宣布改革。", "其他背景。" * 70, "目前部分部门参与试点。",

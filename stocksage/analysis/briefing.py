@@ -5,6 +5,7 @@ import re
 
 from .fusion_reports import relation_text
 from .event_timing import launch_evidence
+from .news_event import article_findings
 
 
 def _sentence(text, term):
@@ -29,14 +30,17 @@ def _business_question(title, lead, parties):
     """Describe what to measure, without attributing realized results to news."""
     if re.search("澄清|辟谣|不实|否认", title):
         return "传言澄清", "若实际供应或交付未受影响，后续公告、生产计划和交付进度应相互吻合。"
-    if re.search("拟|将于|计划|或将|据传|被曝", title):
-        return "", ""
+    provisional = bool(re.search("拟|将于|计划|或将|据传|被曝", title))
     if parties:
         name = "与".join(parties.groups())
+        if provisional:
+            return name+"合作待核实", "若双方正式确认合作，再核对协议范围、执行节点与实际订单。"
         if re.search("车机|智驾|手车|座舱", title+lead):
             return name+"智能化合作", "若合作从协议走向应用，可跟踪上线功能、适配车型数量和用户使用率。"
         return name+"战略合作", "若协议转化为业务，后续应能看到具体项目、订单或交付披露。"
     if re.search("海外|中东|出海|国际市场", title+lead) and re.search("发布|亮相|首发|上市", title+lead):
+        if provisional:
+            return "海外发布待核实", "若公司确认发布计划，需核对当地渠道、预售和交付进度。"
         return "海外发布", "若当地渠道能承接需求，可对照海外销量、平均售价和渠道覆盖，检验高端产品的接受度。"
     return "", ""
 
@@ -56,11 +60,12 @@ def briefing(index, value):
     windows = defaultdict(list)
     missing = set()
     intraday = False
+    findings, hypotheses = [], []
 
-    def cite(key, kind, text, quote):
+    def cite(key, kind, text, quote, **location):
         doc = articles[key]
-        sources.append(dict(title=doc["title"], kind=kind, relation=text, quote=quote[:500],
-                            href="/reports?aid="+key))
+        sources.append(dict(title=doc["title"], kind=kind, relation=text,
+                            quote=quote if location else quote[:500], href="/reports?aid="+key, **location))
         return f"[{len(sources)}]"
 
     for item in value["references"]:
@@ -71,7 +76,8 @@ def briefing(index, value):
         day = published.date()
         past = _history(claims)
         detail = "；".join(dict.fromkeys(relation_text(c) for c in claims[:3]))
-        excerpt = doc["excerpt"]
+        passages = doc.get("passages", []) if aid else []
+        excerpt = " ".join(p["quote"] for p in passages) or doc["excerpt"]
         lead = ""
         for s in re.split(r"(?<=[。！？])", excerpt.removeprefix("# "+title).strip()):
             if not 8 <= len(s.strip()) <= 110:
@@ -83,12 +89,25 @@ def briefing(index, value):
                 continue
             lead = s.strip()
             break
-        ref = cite(key, "新闻图谱", f"发稿 {published:%Y-%m-%d %H:%M} 北京时间 · {len(claims)} 条关系 · {detail}",
-                   (lead or excerpt[:220]) + "\n" + (past or next((c["quote"] for c in claims if c["quote"]), "")))
+        if passages:
+            for passage in passages:
+                location = f"{doc['source']} · {published:%Y-%m-%d %H:%M} 北京时间 · 正文第 {passage['paragraph']} 段"
+                cite(key, "新闻原文", location, passage["quote"], paragraph=passage["paragraph"])
+            ref = "[1]"
+            findings, hypotheses = article_findings(doc, passages)
+        else:
+            quote = past or next((c["quote"] for c in claims if c["quote"]), "")
+            ref = cite(key, "新闻图谱", f"发稿 {published:%Y-%m-%d %H:%M} 北京时间 · {len(claims)} 条关系 · {detail}",
+                       "\n".join(dict.fromkeys(filter(None, (lead, quote)))) or title)
         launch = launch_evidence(doc, company, day)
+        if launch and passages and not any(launch[2] in p["quote"] for p in passages):
+            launch = None
         if launch:
             model, occurred, quote = launch
-            sources[-1]["quote"] = quote
+            if passages:
+                ref = next((f"[{i}]" for i,p in enumerate(passages,1) if quote in p["quote"]), ref)
+            else:
+                sources[-1]["quote"] = quote
             dated[model, occurred].append((published, ref, title))
             phase = "后续报道" if day > occurred else "当日报道"
             labels[ref] = f"{model}上市·{phase}"
@@ -106,7 +125,7 @@ def briefing(index, value):
             parties = re.search(r"([\w·]+)与([\w·]+?)(?:正式)?(?:达成|签署)战略合作", re.sub(r"\s", "", title))
             event_key = (day, tuple(sorted(parties.groups()))) if parties else (day, title)
             text = lead or title
-            label, metric = _business_question(title, lead, parties) if company and company in title else ("", "")
+            label, metric = _business_question(title, lead, parties) if named else ("", "")
             if label == "海外发布":
                 products = [c[side] for c in doc["claims"] for side in ("subject","object")
                             if c.get(side+"_type")=="ProductModel" and c[side] in title]
@@ -172,7 +191,7 @@ def briefing(index, value):
         heading += " [1]"
         if value["codes"]:
             heading += "。直接关联 " + "、".join(stocks[k]["name"]+" "+k for k in value["codes"])
-    if not lines:
+    if not lines and code:
         heading = heading.rstrip("。")+"。暂无可对齐的直接证券行情。"
     facts = [heading]
     if code:
@@ -183,8 +202,8 @@ def briefing(index, value):
             facts.append("本快照没有直接匹配该证券的新闻。")
     elif articles[aid]["duplicate_of"]:
         facts.append("重复稿，不重复计入个股报告。")
-    elif not history and not dated:
-        facts.append("**原文摘录**　" + (articles[aid]["excerpt"] or "暂无正文") + " [1]")
+    elif not history and not dated and findings:
+        facts.append("**报道与确认程度**\n" + "\n".join(findings))
     if dated or history or (code and any(e["named"] for e in ranked)):
         facts.append("**重要事件与报道**　日期默认指北京时间发稿日。未列明的发生日、首次披露时间均未核实。")
     for (model, occurred), reports in dated.items():
@@ -223,11 +242,12 @@ def briefing(index, value):
     if hints:
         facts.extend(["**间接线索**　仅由同名技术或产品连接，不能据此确认供应、研发归属或新增订单。", *hints])
     if not code and not value["codes"]:
-        facts.append("该文没有直接匹配证券。")
+        facts.append("当前目录没有直接匹配证券，未附个股行情。")
+    facts.extend(hypotheses)
     if observations:
         facts.append("**经营假设与后续验证**　以下指标尚未核实。")
         for label, metric in observations.items():
-            refs = "".join(ref for ref, name in labels.items() if name.split("·")[0]==label)
-            facts.append(f"- {label} {refs} · {metric}")
-    facts.append("缺少行业基准与财报，不能据此判定超额收益、股价成因或盈利变化。")
+            facts.append(f"- {label} · {metric}")
+    if lines:
+        facts.append("缺少行业基准与财报，不能据此判定超额收益、股价成因或盈利变化。")
     return facts, sources
