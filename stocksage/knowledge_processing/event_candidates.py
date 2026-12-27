@@ -14,6 +14,21 @@ def linked_articles(snapshot, links, metadata, cutoff):
             and r["published_at"] and utc(r["published_at"]) <= cutoff}
 
 
+def locate_investments(investments):
+    """Resolve repeated mentions only when another claim identifies a unique passage."""
+    anchors = defaultdict(set)
+    for r in investments:
+        if len(r["paragraphs"]) == 1:
+            anchors[r["subject"]].update(r["paragraphs"])
+            anchors[r["object"]].update(r["paragraphs"])
+    for r in investments:
+        hits = set(r["paragraphs"])
+        if len(hits) > 1:
+            hits &= anchors[r["object"]] or anchors[r["subject"]]
+        if len(hits) == 1:
+            yield hits.pop(), r
+
+
 def article_candidates(graph, links, aid, *, all_actions=False):
     """Group leads, never assign all of an article's actions to its issuers."""
     mapping = graph["remap"]
@@ -51,22 +66,10 @@ def article_candidates(graph, links, aid, *, all_actions=False):
     # refer to the sole named recipient there, never to an arbitrary company.
     investments = [r for r in claims if r["disposition"] == "action"
                    and r["predicate"] in {"投资", "参投", "领投", "跟投", "增资"}]
-    anchors = defaultdict(set)
-    for r in investments:
-        if len(r["paragraphs"]) == 1:
-            anchors[r["subject"]].update(r["paragraphs"])
-            anchors[r["object"]].update(r["paragraphs"])
-    located = []
+    located = list(locate_investments(investments))
     recipients = defaultdict(set)
     rounds = defaultdict(set)
-    for r in investments:
-        hits = set(r["paragraphs"])
-        if len(hits) > 1:
-            hits &= anchors[r["object"]] or anchors[r["subject"]]
-        if len(hits) != 1:
-            continue
-        paragraph = hits.pop()
-        located.append((paragraph, r))
+    for paragraph, r in located:
         if r["object_type"] in {"Corporation", "Organization"}:
             recipients[paragraph].add(r["object"])
         if r["object"].endswith("轮融资"):
