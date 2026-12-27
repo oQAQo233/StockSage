@@ -4,6 +4,37 @@ import re
 from ..domain import utc
 
 
+def evidence_passages(paragraphs, title, budget=2400):
+    """Keep source numbering and complete passages. Prioritize status over boilerplate."""
+    items = []
+    seen = set()
+    for n, line in enumerate(paragraphs, 1):
+        line = line.strip()
+        if line.startswith(("海量资讯、精准解读", "责任编辑：", "## VIP课程推荐")):
+            break
+        if not line or line.lstrip("# ").strip() == title:
+            continue
+        parts = [line] if len(line)<=600 else re.split(r"(?<=[。！？])", line)
+        for part in parts:
+            if not part or part in seen or len(part)>budget:
+                continue
+            seen.add(part)
+            score = 5 if not items else 0
+            if re.search("截至发稿|尚未回应|未回复|官方确认|公司回应|否认|澄清", part):
+                score += 6
+            if re.search("试点|试行|范围|部门|可能|目前|正式实施|计划", part):
+                score += 3
+            if re.search(r"\d+月\d+日|此前|宣布|消息称", part):
+                score += 1
+            items.append((score, n, part))
+    selected = []
+    for i, (_, n, part) in sorted(enumerate(items), key=lambda x:-x[1][0]):
+        if len(part) <= budget:
+            selected.append((i,n,part))
+            budget -= len(part)
+    return [dict(paragraph=n, quote=part) for _, n, part in sorted(selected)]
+
+
 def index_graph(export, graph, names, bars):
     articles = {}
     stocks = {code: dict(code=code, name=name, articles=[], indirect=[], bars=sorted(bars.get(code, [])))
@@ -25,6 +56,7 @@ def index_graph(export, graph, names, bars):
             quote = next((line for line in [doc["title"] or "", *paragraphs] if term in line.casefold()), "")
             hints.append(dict(path, quote=quote))
         articles[aid] = {**doc, "claims": claims, "excerpt": " ".join(paragraphs)[:360],
+                         "passages": evidence_passages(paragraphs, doc["title"]),
                          "indirect_candidates": hints}
         if doc["duplicate_of"]:
             continue

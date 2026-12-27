@@ -5,6 +5,15 @@ from validation.test_fusion_reports import sample
 
 
 class BriefingTests(unittest.TestCase):
+    def test_evidence_budget_preserves_late_response_and_scope(self):
+        from stocksage.analysis.fusion_reports import evidence_passages
+        lines = ["# 测试", "某公司宣布改革。", "其他背景。" * 70, "目前部分部门参与试点。",
+                 "截至发稿，官方未回复。", "截至发稿，官方未回复。"]
+        selected = evidence_passages(lines, "测试", budget=60)
+        self.assertEqual([p["paragraph"] for p in selected], [2, 4, 5])
+        for p in selected:
+            self.assertEqual(p["quote"], lines[p["paragraph"]-1])
+
     def setUp(self):
         self.data = {"fusion": sample()}
         self.index = self.data["fusion"]
