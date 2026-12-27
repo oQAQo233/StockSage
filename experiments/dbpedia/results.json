@@ -1,0 +1,131 @@
+{
+  "metrics": {
+    "alignment": {
+      "full_name": 11,
+      "review": 75
+    },
+    "broad": 1344,
+    "methods": {
+      "ambiguous": 400,
+      "catalog_fullname": 11,
+      "employment": 261,
+      "event_context": 42,
+      "lexicon": 150,
+      "location_context": 157,
+      "position": 653,
+      "sense": 48,
+      "sense_review": 16,
+      "suffix": 1732,
+      "unmapped": 7734
+    },
+    "news_instances": 11204,
+    "pending": 8150,
+    "properties": {
+      "alias": 189,
+      "birthPlace": 1,
+      "developer": 1,
+      "employer": 717,
+      "foundedBy": 13,
+      "headquarter": 1,
+      "industry": 7,
+      "isPartOf": 463,
+      "location": 518,
+      "manufacturer": 18,
+      "operator": 18,
+      "parentOrganisation": 12,
+      "roleInEvent": 116,
+      "stockExchange": 5581,
+      "uses": 601
+    },
+    "raw_names": 10760,
+    "relations": {
+      "constraint_review": 588,
+      "literal": 189,
+      "mapped": 2483,
+      "unmapped": 9859,
+      "work_required": 227
+    },
+    "sha256": {
+      "graph_nt": "81ed0469cdd20d17cfb5d9c219a1866743c28e977589791b0edbc6d8cfd83cf7",
+      "ontology": "a0ca30c8f25cf2d2957639dcad4fd1115f37a856d6d542fd50bba3bf9fa6bf9f",
+      "source": "f9784c755610a7b44f14f4c7cdd122e297bbbf77e375aaef6ce89951f5698274"
+    },
+    "stock": {
+      "Company": 5581,
+      "Industry": 3,
+      "Observation": 1101,
+      "Security": 5581
+    },
+    "terms": {
+      "Class": 760,
+      "DatatypeProperty": 1760,
+      "ObjectProperty": 1105
+    },
+    "typed": 3054,
+    "types": {
+      "AcademicConference": 1,
+      "AdministrativeRegion": 28,
+      "Airport": 4,
+      "Automobile": 23,
+      "Award": 22,
+      "Bank": 1,
+      "City": 62,
+      "Company": 274,
+      "Continent": 4,
+      "Country": 34,
+      "Device": 317,
+      "Document": 63,
+      "EducationalInstitution": 39,
+      "Event": 111,
+      "GovernmentAgency": 69,
+      "Hospital": 37,
+      "Meeting": 133,
+      "MobilePhone": 16,
+      "Museum": 1,
+      "Ocean": 2,
+      "Organisation": 469,
+      "Person": 674,
+      "Place": 157,
+      "Project": 36,
+      "Province": 35,
+      "School": 4,
+      "ScientificConcept": 6,
+      "Software": 41,
+      "TopicalConcept": 262,
+      "Town": 18,
+      "University": 101,
+      "Village": 6,
+      "Website": 4
+    }
+  },
+  "comparison": {
+    "names": {
+      "none": [
+        60,
+        3
+      ],
+      "single": [
+        7581,
+        2997
+      ],
+      "multiple": [
+        93,
+        26
+      ]
+    },
+    "facts": {
+      "action": [
+        6014,
+        441
+      ],
+      "other": [
+        2024,
+        30
+      ],
+      "property": [
+        2636,
+        2201
+      ]
+    }
+  }
+}
