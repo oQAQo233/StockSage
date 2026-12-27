@@ -14,13 +14,20 @@ def report_scope(index, ctx, question):
                 or any(term in c[k].casefold() for c in doc["claims"] for k in ("subject","object")))]
         return dict(term=term, ids=ids)
     aid, code = ctx.get("aid"), ctx.get("code")
+    if "在每" in question or "在各" in question:
+        named = [s["code"] for s in index["stocks"].values() if s["name"] and
+                 question.startswith((s["name"]+"在每",s["name"]+"在各","分析"+s["name"]+"在每"))]
+        if len(named)==1:
+            code, aid = named[0], None
     for token in re.findall(r"[0-9a-fA-F]{16,64}|[0-9]{6}\.[a-zA-Z]{2}", question):
-        if token.lower() in index["articles"]:
-            aid, code = token.lower(), None
-        elif token.upper() in index["stocks"]:
+        if "." in token:
             code, aid = token.upper(), None
+        else:
+            aid, code = token.lower(), None
     if bool(aid) == bool(code):
         raise ValueError("Select one report")
+    if (aid and aid not in index["articles"]) or (code and code not in index["stocks"]):
+        raise ValueError("Unknown article or security")
     ids = [aid] if aid else index["stocks"][code]["articles"]
     return dict(code=code, aid=aid, ids=ids)
 

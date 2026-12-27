@@ -8,7 +8,7 @@ from ..analysis.briefing import _history
 
 
 def per_article(question):
-    return bool(re.search(r"每(?:一)?(?:篇|条|个新闻|个报道)|逐篇|逐条|分别|所有新闻|全部新闻|全部报道|所有报道", question))
+    return bool(re.search(r"每(?:一)?(?:篇|条|个新闻|个报道)|逐篇|逐条|分别|(?:所有|全部)的?(?:新闻|报道)", question))
 
 
 def _local_role(doc, claims, name):
@@ -45,7 +45,7 @@ def article_rows(index, scope):
     for aid in scope["ids"]:
         doc = index["articles"][aid]
         claims = [c for c in doc["claims"] if not code or any(code in codes for codes in c["securities"].values())]
-        role, quote = _local_role(doc, claims, name) if code else ("报道主题见标题", doc["title"])
+        role, quote = _local_role(doc, claims, name) if code else ("已选报道，需指定证券核对角色", doc["title"])
         refs.append(dict(article_id=aid, title=doc["title"], kind="逐篇核对", relation=role,
                          quote=quote, triple_ids=[c["triple_id"] for c in claims],
                          href="/reports?"+urlencode(dict(aid=aid))))

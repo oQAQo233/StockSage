@@ -123,6 +123,8 @@ def make_handler(report, workbench=None):
                         active_model = model
                         if "fusion" in data and chat.get("use_model") is not True:
                             active_model = None
+                        elif "fusion" in data and active_model and chat.get("full_graph") is not True:
+                            return self.send(409,dict(error="模型输入已扩展为新闻全文和图谱，请刷新并核对发送范围"))
                         return self.send(200,assistant.answer(data,chat,active_model))
                     if query.get("revision",[revision])[0]!=revision:
                         return self.send(409,dict(error="数据版本已变更，请刷新"))

@@ -124,7 +124,9 @@ else (()=>{
     if(promptPage!==page){
       promptPage=page;
       get("prompts").replaceChildren();
-      const choices=questions[promptPage]||[];
+      const choices=[...(questions[promptPage]||[])];
+      if(meta?.reports&&["research","reports"].includes(promptPage)&&ctx?.code)
+        choices.unshift("逐篇分析这只股票在新闻中的角色");
       const brief=meta?.reports&&["research","events","price","volume"].includes(promptPage);
       for(const q of brief?["分析关联股票与行情",...choices]:choices){
         const b=add(get("prompts"),"button",q);
@@ -193,11 +195,12 @@ else (()=>{
     const response=add(log,"div",meta.chat_model&&(!meta.reports||useModel?.checked)?"正在检索图谱并生成回答…":"正在核对图谱…","answer");
     log.scrollTop=log.scrollHeight;
     controller=new AbortController();
-    const timeout=setTimeout(()=>controller?.abort(),35000);
+    const timeout=meta.reports&&useModel?.checked?null:setTimeout(()=>controller?.abort(),35000);
     current();
     try{
       const r=await fetch("/api/chat?"+query,{method:"POST",signal:controller.signal,
-        headers:{"Content-Type":"application/json"},body:JSON.stringify({context,question,history,use_model:!!useModel?.checked})});
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({context,question,history,
+          use_model:!!useModel?.checked,full_graph:!!useModel?.checked})});
       const result=await r.json();
       if(!r.ok)throw Error(result.error);
       response.replaceChildren();

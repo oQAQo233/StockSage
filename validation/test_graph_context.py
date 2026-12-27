@@ -1,8 +1,11 @@
+from io import BytesIO
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
-from stocksage.workbench.chat import answer
+from stocksage.workbench.chat import answer, configured_model
+from stocksage.workbench.model_batches import CapacityError, completion_text
 from validation.test_fusion_reports import sample
 
 
@@ -71,3 +74,38 @@ class EvidenceTests(unittest.TestCase):
         text = answer(self.data,self.payload)["answer"]
         self.assertIn("合作签约方",text)
         self.assertIn("历史雇主",text)
+
+    def test_capacity_error_splits_whole_articles_and_ignores_truncation(self):
+        self.payload["question"] = "每篇文章分别是什么角色？"
+        seen = []
+        def model(messages):
+            docs = json.loads(messages[1]["content"])["articles"]
+            if len(docs)>4:
+                raise HTTPError("test",400,"bad",{},BytesIO(b'{"code":"context_length_exceeded"}'))
+            seen.extend(d["article_id"] for d in docs)
+            if docs[0]["article_id"]=="a":
+                return json.dumps([dict(article_id="a",triple_id="t",role="产权方",quote="电池属于甲公司")])
+            return "[]"
+        result = answer(self.data,self.payload,model)
+        self.assertEqual(seen,self.index["stocks"]["A"]["articles"])
+        self.assertIn("1/9",result["answer"])
+        self.assertIn("产权方",result["answer"])
+        self.payload["context"] = dict(page="reports",aid="a")
+        truncated = Mock(side_effect=CapacityError("模型输出达到长度限制"))
+        self.assertIn("长度限制",answer(self.data,self.payload,truncated)["mode"])
+        self.assertIn("超时",answer(self.data,self.payload,Mock(side_effect=TimeoutError))["mode"])
+
+    @patch("stocksage.llm.chat_request")
+    @patch("stocksage.foundation.AppConfig.from_env")
+    def test_real_adapter_respects_output_config_and_finish_reason(self, config, transport):
+        config.return_value.model = Mock(configured=True,max_tokens=8192,timeout=80)
+        response = dict(choices=[dict(message=dict(content="长"*4500),finish_reason="stop")])
+        transport.return_value = response
+        self.assertEqual(len(configured_model()([])),4500)
+        self.assertEqual(transport.call_args.args[2]["max_tokens"],8192)
+        response["choices"][0]["finish_reason"]="length"
+        with self.assertRaises(CapacityError):
+            completion_text(response)
+        response["choices"][0].pop("finish_reason")
+        with self.assertRaises(RuntimeError):
+            completion_text(response)
