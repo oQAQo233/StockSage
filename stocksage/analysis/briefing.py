@@ -28,8 +28,12 @@ def _percent(value):
 
 def _business_question(title, lead, parties):
     """Describe what to measure, without attributing realized results to news."""
+    if re.search("早报|晚报|新闻汇总|一周回顾", title):
+        return "", ""
     if re.search("澄清|辟谣|不实|否认", title):
-        return "传言澄清", "若实际供应或交付未受影响，后续公告、生产计划和交付进度应相互吻合。"
+        if re.search("供应|交付|生产|产能|智驾|停产|订单", title):
+            return "传言澄清", "若实际供应或交付未受影响，后续公告、生产计划和交付进度应相互吻合。"
+        return "", ""
     provisional = bool(re.search("拟|将于|计划|或将|据传|被曝", title))
     if parties:
         name = "与".join(parties.groups())
@@ -38,7 +42,8 @@ def _business_question(title, lead, parties):
         if re.search("车机|智驾|手车|座舱", title+lead):
             return name+"智能化合作", "若合作从协议走向应用，可跟踪上线功能、适配车型数量和用户使用率。"
         return name+"战略合作", "若协议转化为业务，后续应能看到具体项目、订单或交付披露。"
-    if re.search("海外|中东|出海|国际市场", title+lead) and re.search("发布|亮相|首发|上市", title+lead):
+    if (re.search("海外|中东|出海|国际市场", title+lead) and re.search("发布|亮相|首发|上市", title+lead)
+            and re.search("车型|轿车|汽车|新车|定金|售价|预售|产品", title+lead)):
         if provisional:
             return "海外发布待核实", "若公司确认发布计划，需核对当地渠道、预售和交付进度。"
         return "海外发布", "若当地渠道能承接需求，可对照海外销量、平均售价和渠道覆盖，检验高端产品的接受度。"
@@ -250,4 +255,6 @@ def briefing(index, value):
             facts.append(f"- {label} · {metric}")
     if lines:
         facts.append("缺少行业基准与财报，不能据此判定超额收益、股价成因或盈利变化。")
+    if aid and sources and sources[0].get("paragraph"):
+        sources[0]["has_operating_context"] = bool(hypotheses or observations)
     return facts, sources

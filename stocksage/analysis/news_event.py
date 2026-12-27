@@ -39,6 +39,7 @@ def article_findings(doc, passages):
     scope, progress = locate("此前已.{0,12}试点|局部试点|部分团队试行|已在.{0,20}试行")
     coverage, units = locate("已有.{0,12}部门|部门响应")
     org = bool(re.search("产研融合|组织架构调整|跨职能协作|组织重组|研发流程改革", title))
+    financing = "融资" in title and re.search("轮融资|完成.{0,15}融资|获.{0,15}融资",title)
     if not denied:
         note("计划", plan, proposal)
         note("报道所述进度", scope, progress)
@@ -65,5 +66,11 @@ def article_findings(doc, passages):
             "**经营影响假设**　若团队能减少需求交接和等待，交付周期可能缩短。现有报道不足以证明成本已下降或效率已提升。",
             "**反向风险**　若跨专业考核缺少统一标准，或独立交付绕过质量复核，返工可能抵消节省的时间。",
             "**如何验证**　先核对实际试点部门和上线时间，再对比试点前后与未试点团队同类需求的交付周期、返工率和上线后缺陷率。"
+        ]
+    elif financing and not denied:
+        hypotheses = [
+            "**经营影响假设**　若资金按计划到账，可增加研发或扩产的资金缓冲。融资金额不计作营业收入。",
+            "**反向风险**　若资金消耗快于项目进展，仍可能需要追加融资。股权融资还可能稀释原有股东权益。",
+            "**如何验证**　核对融资工具、实际到账额与用途，再观察现金消耗速度、研发里程碑及后续订单。"
         ]
     return facts, hypotheses

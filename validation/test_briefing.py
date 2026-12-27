@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from stocksage.workbench.chat import answer
@@ -38,6 +39,24 @@ class BriefingTests(unittest.TestCase):
         ordinary = self.article("周末观星指南", ["本周末可在郊外观看流星雨。"])["answer"]
         self.assertNotIn("经营", ordinary)
         self.assertNotIn("行情窗口", ordinary)
+        school = self.article("教育辟谣平台回应智慧教室争议", ["学校回应学生隐私问题。"])["answer"]
+        self.assertNotIn("交付进度", school)
+        financing = self.article("甲公司完成新一轮融资", ["甲公司宣布完成新一轮融资。"])["answer"]
+        self.assertIn("实际到账额", financing)
+        self.assertIn("反向风险", financing)
+
+    def test_article_model_checks_source_and_separates_inference(self):
+        lead = "甲公司此前已在局部试点。"
+        local = self.article("甲公司推动产研融合", [lead, "官方尚未回复。"])
+        proposed = dict(source=1, premise=lead, hypothesis="若沟通成本下降，响应可能加快。",
+                        risk="若职责交叉，验收可能变慢。", metric="需求验收耗时")
+        def run(**changes):
+            return answer(self.data, self.payload, lambda _: json.dumps({**proposed, **changes}))["answer"]
+        self.assertIn("需求验收耗时", run())
+        self.assertIn("尚待核实", run())
+        for changes in [dict(source=2), dict(source=99), dict(premise="公司全面完成改革。"),
+                        dict(metric="交付成本下降20%"),dict(hypothesis="已全面实施改革。")]:
+            self.assertEqual(run(**changes), local["answer"])
 
     def test_evidence_budget_preserves_late_response_and_scope(self):
         from stocksage.analysis.fusion_reports import evidence_passages

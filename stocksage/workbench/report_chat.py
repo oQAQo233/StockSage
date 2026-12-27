@@ -1,4 +1,5 @@
 """Retrieve bounded report facts and cited relations for the workbench assistant."""
+import json
 import re
 from urllib.parse import urlencode
 
@@ -9,7 +10,7 @@ from ..analysis.briefing import briefing
 
 def wants_briefing(question):
     return (not question.startswith("全图检索") and "路径" not in question
-            and bool(re.search("分析|行情|报告|股价|涨跌|成交|量比|表现|影响|离职|履历|任职|首次披露|首次公开|上市时间|何时上市|什么时候上市|经营假设|跟踪指标", question)))
+            and bool(re.search("分析|金融事件|经营风险|行情|报告|股价|涨跌|成交|量比|表现|影响|离职|履历|任职|首次披露|首次公开|上市时间|何时上市|什么时候上市|经营假设|跟踪指标", question)))
 
 
 def supported_format(text, refs):
@@ -26,6 +27,33 @@ def supported_format(text, refs):
         if re.search(r"\d|[%％]", re.sub(r"\[\d+\]", "", sentence)):
             return False
     return True
+
+
+def article_interpretation(text, refs):
+    """Verify the premise against the actual passage. Inferences remain explicitly tentative."""
+    try:
+        value = json.loads(text)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(value, dict) or set(value) != {"source","premise","hypothesis","risk","metric"}:
+        return None
+    source = value["source"]
+    if type(source) is not int or not 1 <= source <= len(refs):
+        return None
+    ref = refs[source-1]
+    premise = value["premise"]
+    if (not ref.get("paragraph") or not isinstance(premise, str) or not 8 <= len(premise) <= 160
+            or premise not in ref["quote"]):
+        return None
+    for key in ("hypothesis","risk","metric"):
+        part = value[key]
+        if (not isinstance(part, str) or not 4 <= len(part) <= 100
+                or re.search(r"[\d%％\[\]\n<>]|已实现|已降低|已提升|已全面|已经|必然|确定会|买入|卖出", part)):
+            return None
+    if not all(value[k].startswith(("若","如果")) for k in ("hypothesis","risk")):
+        return None
+    return (f"**模型补充 · 待验证**　仅据原文第 {ref['paragraph']} 段提出问题 [{source}]，以下为推断。\n\n"
+            f"- 经营假设　{value['hypothesis']}\n- 反向风险　{value['risk']}\n- 建议跟踪　{value['metric']}")
 
 
 def search_graph(index, term):
