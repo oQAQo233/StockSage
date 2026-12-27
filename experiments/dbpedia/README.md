@@ -2,6 +2,33 @@
 
 从项目根目录执行，Python 3.10+，仅标准库。实验以 `output/dbpedia/offline/graph.sqlite3` 为研究入口。单独复制这个文件即可查询，包含正文、来源、端点义项、证券与行情、DBpedia 词表和规则映射。原有 Schema.org 流程未改动。不要将实验文件作为旧版 `--remap` 的输入，两者契约不同。
 
+## 外部模型构建生产图谱
+
+在项目根目录运行。生产入口从冻结的 source.sqlite3 重新映射，独立于 offline 目录。股票目录和无义项冲突的发行主体全称继续按确定性规则处理，其余新闻实例和全部原始断言交给模型。每个实体最多提供三条局部三元组。模型可返回 null，不自动用离线分类补齐。生产图谱沿用下方 SQLite 和 RDF 接口，不会替换线上服务或旧版 Schema.org 数据。
+
+```powershell
+# 预检不请求模型，也不创建生产目录
+.venv/Scripts/python.exe -X utf8 -m experiments.dbpedia.production --run production
+
+# 发送数据并产生模型费用。中断后重复同一命令即可续跑
+.venv/Scripts/python.exe -X utf8 -m experiments.dbpedia.production --run production --execute
+
+# 发布成功后可与旧映射比较
+.venv/Scripts/python.exe -X utf8 experiments/dbpedia/evaluate.py --run output/dbpedia/models/production/graph
+```
+
+沿用 StockSage 的环境变量和本地 .env。配置 STOCKSAGE_LLM_BASE_URL（客户端追加 /chat/completions）、STOCKSAGE_LLM_MODEL、STOCKSAGE_LLM_API_KEY，兼容已有 NEWSKG_LLM_*。启用 STOCKSAGE_LLM_TOOL_CALLING=true 或 STOCKSAGE_LLM_JSON_OUTPUT=true，优先工具调用。请求包括词表、新闻实体名、义项、局部三元组及预测类型。不会附加文章全文或整份证券目录。局部断言本身可能含人名、金额及其他敏感内容。
+
+本快照共 11,193 个待分型实例、13,346 条断言，每批最多 32 项，共 768 批。每次进程受 STOCKSAGE_MAX_USAGE_TOKENS 和 STOCKSAGE_MAX_SECONDS 限制。客户端按请求 UTF-8 字节数加最大输出保守预留额度，重试单独计算。全量模拟空映射时约预留 1,407 万单位，实际账单以服务商为准。单次 20 万预算无法完成全量。遇到预算或时间上限后进程以非零状态停止，已验证批次会保存在本次运行的 cache.sqlite3。复用缓存不扣模型额度。若单批都超限，应先检查预算及模型上下文限制。
+
+每个运行名使用独立的 `output/dbpedia/models/<运行名>/`。不要并发写同一运行名。manifest.json 固定来源指纹、本体、模型配置及提示版本。更换输入、模型、输出上限或调用格式时另取运行名。仅在所有批次校验通过后才发布 graph/，已发布目录不可覆盖。失败重跑不会缓存格式非法的响应。图中 model_decision 按 stage 和 item 保留模型选择及缓存键，关联 entity.id 或 claim.triple_id。关系只开放可验证的 DBpedia 对象属性和 alias 文字属性，方向或类型违反定义域、值域的建议留在 constraint_review。模型语义仍需要人工抽查。
+
+模拟测试不调用外部服务，需本地已有 dbpedia.owl。
+
+```powershell
+.venv/Scripts/python.exe -X utf8 -m unittest experiments.dbpedia.test_production -v
+```
+
 ## 本轮结论
 
 本轮验证了剥离旧分类后可单独重建 DBpedia 图。**当前规则投影不足以单独支撑金融事件研究。** 从 530 篇含三元组的报道提取 13,346 条原始断言，全部可查。新闻与股票侧共用同一个 DBpedia 词表。没有添加自定义金融类，也没有将原有实体类型、关系族、Action、PropertyValue 或旧链接输入映射器。

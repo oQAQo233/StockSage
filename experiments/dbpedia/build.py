@@ -8,8 +8,12 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import quote
 
-from freeze import DEFAULT, readonly
-from mapping import BROAD, DBO, OWL_SHA, Ontology, classify, relation
+if __package__:
+    from .freeze import DEFAULT, readonly
+    from .mapping import BROAD, DBO, OWL_SHA, Ontology, classify, relation
+else:
+    from freeze import DEFAULT, readonly
+    from mapping import BROAD, DBO, OWL_SHA, Ontology, classify, relation
 
 
 def news_nodes(db):
@@ -38,7 +42,7 @@ def news_nodes(db):
     return nodes, context
 
 
-def build(db, ontology):
+def build(db, ontology, mapper=None):
     db.executescript("""
         CREATE TABLE term(name,kind,label,PRIMARY KEY(name,kind));
         CREATE TABLE hierarchy(child,parent,PRIMARY KEY(child,parent));
@@ -82,9 +86,17 @@ def build(db, ontology):
     db.execute("""INSERT INTO edge SELECT src,'industry',dst,NULL,src FROM stock_edge
                   WHERE rel='inIndustry'""")
     nodes, context = news_nodes(db)
+    if mapper is not None:
+        decisions = mapper.entities(db, nodes, catalog)
     target = {}
     for key, (name, canonical, sid, label) in nodes.items():
-        kind, method = classify(name, label, context[key], catalog)
+        if mapper is None:
+            kind, method = classify(name, label, context[key], catalog)
+        elif name in catalog and not label:
+            kind, method = "Company", "catalog_fullname"
+        else:
+            kind = decisions[key]
+            method = "llm" if kind else "llm_unmapped"
         target[key] = key
         # A catalog match is a snapshot-level hypothesis, never a global sameAs.
         for issuer in sorted(catalog.get(name, set()) | names.get(name, set())):
@@ -99,10 +111,15 @@ def build(db, ontology):
         types[key] = kind
         if target[key] == key:
             db.execute("INSERT INTO node VALUES(?,?,?)", (key, name, kind))
+    if mapper is not None:
+        properties = mapper.relations(db)
     for tid, p, left, right, obj in db.execute("""
             SELECT triple_id,predicate,subject_id,object_id,object FROM fact JOIN endpoint USING(triple_id)
             ORDER BY triple_id"""):
-        prop, rev, status = relation(ontology, p, types[left], types[right])
+        if mapper is None:
+            prop, rev, status = relation(ontology, p, types[left], types[right])
+        else:
+            prop, rev, status = properties[tid]
         db.execute("INSERT INTO mapping VALUES(?,?,?,?)", (tid, prop, rev, status))
         if prop:
             a, b = (right, left) if rev else (left, right)
@@ -160,6 +177,22 @@ def metrics(db):
     }
 
 
+def write_graph(db, source, out, metadata=None):
+    db.commit()
+    out.mkdir(parents=True, exist_ok=False)
+    export(db, out / "graph.nt")
+    with closing(sqlite3.connect(out / "graph.sqlite3")) as dest:
+        db.backup(dest)
+    report = metrics(db)
+    if metadata:
+        report["model"] = metadata
+    report["sha256"] = {"ontology": OWL_SHA, "source": sha256(source.read_bytes()).hexdigest(),
+                        "graph_nt": sha256((out / "graph.nt").read_bytes()).hexdigest()}
+    text = json.dumps(report, indent=2, sort_keys=True)
+    (out / "metrics.json").write_text(text + "\n", encoding="utf-8")
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=DEFAULT / "source.sqlite3")
@@ -170,17 +203,7 @@ def main():
     with closing(readonly(args.source)) as source, closing(sqlite3.connect(":memory:")) as db:
         source.backup(db)
         build(db, ontology)
-        db.commit()
-        args.out.mkdir(parents=True, exist_ok=False)
-        export(db, args.out / "graph.nt")
-        with closing(sqlite3.connect(args.out / "graph.sqlite3")) as dest:
-            db.backup(dest)
-        report = metrics(db)
-        report["sha256"] = {"ontology": OWL_SHA, "source": sha256(args.source.read_bytes()).hexdigest(),
-                            "graph_nt": sha256((args.out / "graph.nt").read_bytes()).hexdigest()}
-        text = json.dumps(report, indent=2, sort_keys=True)
-        (args.out / "metrics.json").write_text(text + "\n", encoding="utf-8")
-        print(text)
+        print(json.dumps(write_graph(db, args.source, args.out), indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":
