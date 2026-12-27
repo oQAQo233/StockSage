@@ -143,7 +143,7 @@ else (()=>{
     if(info.reports){
       get("privacy").textContent="本地图谱查询";
       if(info.chat_model){
-        const label=add(get("privacy"),"label"," 启用模型（发送问题、上下文和摘录，可能计费）");
+        const label=add(get("privacy"),"label"," 启用模型（发送问题、近两轮对话、查询范围内新闻全文、图谱和行情，可能分批计费）");
         useModel=document.createElement("input");
         useModel.type="checkbox";
         label.prepend(useModel);

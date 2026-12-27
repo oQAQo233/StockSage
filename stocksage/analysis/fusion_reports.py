@@ -37,6 +37,12 @@ def evidence_passages(paragraphs, title, budget=2400):
 
 def index_graph(export, graph, names, bars):
     articles = {}
+    definitions = {s["sense_id"]: {k:s[k] for k in ("label","definition") if s.get(k)}
+                   for s in graph.get("entity_sense", [])}
+    senses = {}
+    for item in graph.get("triple_sense", []):
+        sid = item["sense_id"]
+        senses.setdefault(item["triple_id"], {})[item["role"]] = dict(id=sid, **definitions.get(sid, {}))
     stocks = {code: dict(code=code, name=name, articles=[], indirect=[], bars=sorted(bars.get(code, [])))
               for code, name in names.items()}
     for doc in sorted(export["documents"], key=lambda d: d["published_at"] or "", reverse=True):
@@ -55,7 +61,8 @@ def index_graph(export, graph, names, bars):
             term = path["term"].casefold()
             quote = next((line for line in [doc["title"] or "", *paragraphs] if term in line.casefold()), "")
             hints.append(dict(path, quote=quote))
-        articles[aid] = {**doc, "claims": claims, "excerpt": " ".join(paragraphs)[:360],
+        articles[aid] = {**doc, "claims": claims, "body": graph["bodies"].get(aid,""),
+                         "excerpt": " ".join(paragraphs)[:360],
                          "passages": evidence_passages(paragraphs, doc["title"]),
                          "indirect_candidates": hints}
         if doc["duplicate_of"]:
@@ -65,6 +72,7 @@ def index_graph(export, graph, names, bars):
         for code in {c for path in doc["indirect_candidates"] for c in path["ts_codes"]}:
             stocks[code]["indirect"].append(aid)
     return dict(articles=articles, stocks=stocks, as_of=export["as_of"], run_id=export["run_id"],
+                senses=senses, remap=graph["remap"],
                 snapshot_hash=export["snapshot_hash"])
 
 

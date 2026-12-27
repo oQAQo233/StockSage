@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from ..analysis.fusion_reports import report, relation_text
 from ..analysis.graph_query import find_path
 from ..analysis.briefing import briefing
+from .graph_context import report_scope
 
 
 def wants_briefing(question):
@@ -56,47 +57,39 @@ def article_interpretation(text, refs):
             f"- 经营假设　{value['hypothesis']}\n- 反向风险　{value['risk']}\n- 建议跟踪　{value['metric']}")
 
 
-def search_graph(index, term):
+def search_graph(index, term, ids=None):
     """Search the full corpus without attributing every mention to its issuers."""
     facts, refs, codes = [], [], set()
     needle = term.casefold()
     total = 0
-    for aid, doc in index["articles"].items():
-        if doc["duplicate_of"]:
-            continue
+    if ids is None:
+        ids = report_scope(index, {}, "全图检索 "+term)["ids"]
+    for aid in ids:
+        doc = index["articles"][aid]
         hits = [c for c in doc["claims"] if any(needle in c[k].casefold() for k in ("subject","object"))]
-        if not hits and not any(needle in t.casefold() for t in [doc["title"] or "", *doc["technology_topics"]]):
-            continue
         total += 1
         bound = {code for c in hits for values in c["securities"].values() for code in values}
         codes.update(bound)
-        if len(refs) >= 6:
-            continue
         claim = next((c for c in hits if c["securities"]), next(iter(hits), None))
         text = relation_text(claim) if claim else doc["title"]
         refs.append(dict(title=doc["title"], relation=text, kind="全图检索",
                          quote=claim["quote"][:360] if claim else doc["excerpt"],
                          href="/reports?"+urlencode(dict(aid=aid))))
-        facts.append(f"{text} [{len(refs)}]")
+        if len(refs) <= 6:
+            facts.append(f"{text} [{len(refs)}]")
     names = "、".join(index["stocks"][c]["name"]+" "+c for c in sorted(codes))
-    return [f"“{term}”命中 {total} 篇去重报道，最多列出 6 篇。",
+    return [f"“{term}”命中 {total} 篇去重报道，正文示例最多 6 篇，全部来源可展开。",
             "命中关系中直接匹配的证券：" + (names or "未找到"),
             "同名提及不代表同一实体，关联不能证明股价因果。", *facts], refs
 
 
-def retrieve_report(index, ctx, question):
-    search = re.fullmatch(r"全图检索[：:\s]+(.{1,80})", question)
-    if search:
-        return search_graph(index, search[1].strip())
+def retrieve_report(index, ctx, question, scope=None):
+    scope = scope or report_scope(index, ctx, question)
+    if "term" in scope:
+        return search_graph(index, scope["term"], scope["ids"])
     articles = index["articles"]
     stocks = index["stocks"]
-    aid, code = ctx.get("aid"), ctx.get("code")
-    # A full article ID or security code explicitly changes the question's focus.
-    for token in re.findall(r"[0-9a-fA-F]{16,64}|[0-9]{6}\.[a-zA-Z]{2}", question):
-        if token.lower() in articles:
-            aid, code = token.lower(), None
-        elif token.upper() in stocks:
-            code, aid = token.upper(), None
+    aid, code = scope["aid"], scope["code"]
     value = report(index, aid=aid, code=code)
     if wants_briefing(question):
         return briefing(index, value)
@@ -104,7 +97,7 @@ def retrieve_report(index, ctx, question):
     if value["codes"]:
         facts.append("直接证券：" + "、".join(stocks[k]["name"]+" "+k for k in value["codes"]))
     if re.search("行情|收盘|股价|成交|量比|变化|涨跌|表现|分析|报告", question):
-        facts.extend(value["market"][:6] or ["没有可展示的直接证券行情。"])
+        facts.extend(value["market"] or ["没有可展示的直接证券行情。"])
     if re.search("财报|财务|利润|营收|估值", question):
         facts.append("当前数据没有财报指标。")
     refs = []
@@ -114,7 +107,7 @@ def retrieve_report(index, ctx, question):
                          kind="新闻图谱", href="/reports?"+urlencode(dict(aid=article_id))))
 
     if re.search("关联|股票|路径|影响|间接|分析", question):
-        for path in value["paths"][:2]:
+        for path in value["paths"]:
             src = articles[path["source_aid"]]
             c = next(c for c in src["claims"] if c["triple_id"] == path["triple_id"])
             cite(path["aid"], "相关报道提及 " + path["term"], path["quote"])
@@ -140,9 +133,12 @@ def retrieve_report(index, ctx, question):
                 facts.append("未找到两个指定实体间三跳以内的同篇路径。")
     def relevance(c):
         return sum(len(c[k]) for k in ("subject", "object", "predicate") if c[k] in question)
-    for c in sorted(claims, key=relevance, reverse=True)[:max(0, 6-len(refs))]:
+    for c in sorted(claims, key=relevance, reverse=True):
         cite(c["aid"], c["text"], c["quote"])
-        facts.append(f"{c['text']} [{len(refs)}]")
+        if len(refs)<=6 or re.search("全部|所有|逐条", question):
+            facts.append(f"{c['text']} [{len(refs)}]")
+    if len(refs)>6 and not re.search("全部|所有|逐条", question):
+        facts.append(f"展开依据查看全部 {len(refs)} 条记录。")
     if not refs and aid:
         cite(aid, "报道摘要", articles[aid]["excerpt"])
         facts.append("可核对新闻原文 [1]。")
