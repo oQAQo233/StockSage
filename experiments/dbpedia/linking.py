@@ -59,7 +59,18 @@ def decide(name, kind, sense, code, method, unique, claims, lines, *, use_types=
         return "subsidiary_context", None
     if use_types and kind in {"Company", "Bank"}:
         return "company_name", hits[0][0]
+    company_context = re.compile(
+        re.escape(name) + r"(?:、[\w·]{2,12})*等\d+家[\u4e00-\u9fff]{0,6}企业|"
+        + re.escape(name) + r"(?:披露|签订|回购|发布财报|一季报|半年报|三季报|年报|"
+        r"(?:前?三季度|上半年|一季度)?(?:营收|营业收入|净利润))")
+    for number, line in hits:
+        if company_context.search(line):
+            return "company_context", number
     for side, predicate, other in claims:
+        if side == "subject" and predicate == "属于":
+            for number, line in hits:
+                if re.search(re.escape(other) + "旗下的?" + re.escape(name), line):
+                    return "business_context", number
         actions = SUBJECT_ACTIONS if side == "subject" else OBJECT_ACTIONS
         if predicate not in actions:
             continue

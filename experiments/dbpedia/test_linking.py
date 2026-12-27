@@ -4,6 +4,17 @@ from .linking import decide, paragraphs
 
 
 class LinkingTest(unittest.TestCase):
+    def test_corporate_evidence_and_ownership_direction(self):
+        def check(line, claims=()):
+            return decide("甲集团", None, None, "000001.SZ", "review", True, claims, [line])
+
+        self.assertEqual(check("甲集团一季度营收增长"), ("company_context", 1))
+        self.assertEqual(check("甲集团、乙公司等10家汽车企业"), ("company_context", 1))
+        self.assertIsNone(check("甲集团、乙公司等龙头企业")[1])
+        claims = [("subject", "属于", "母公司")]
+        self.assertEqual(check("母公司旗下的甲集团", claims), ("business_context", 1))
+        self.assertIsNone(check("甲集团旗下的母公司", claims)[1])
+
     def test_short_name_requires_article_evidence(self):
         lines = paragraphs("---\ntitle: 测试科技\n---\n# 测试科技\n某公司发布产品")
         self.assertEqual(decide("测试科技", "Company", None, "000001.SZ", "review",
