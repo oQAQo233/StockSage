@@ -7,6 +7,27 @@ from ..analysis.graph_query import find_path
 from ..analysis.briefing import briefing
 
 
+def wants_briefing(question):
+    return (not question.startswith("全图检索") and "路径" not in question
+            and bool(re.search("分析|行情|报告|股价|涨跌|成交|量比|表现|影响|离职|履历|任职", question)))
+
+
+def supported_format(text, refs):
+    """Structural guard only. It cannot determine semantic entailment."""
+    if not text or len(text) > 420 or not text.endswith(("。", "！", "？")):
+        return False
+    for sentence in re.split(r"[。！？\n]", text):
+        if not sentence.strip():
+            continue
+        ids = re.findall(r"\[(\d+)\]", sentence)
+        if not ids or any(not 1 <= int(i) <= len(refs) for i in ids):
+            return False
+        # Financial numbers are rendered directly by the calculation layer.
+        if re.search(r"\d|[%％]", re.sub(r"\[\d+\]", "", sentence)):
+            return False
+    return True
+
+
 def search_graph(index, term):
     """Search the full corpus without attributing every mention to its issuers."""
     facts, refs, codes = [], [], set()
@@ -49,7 +70,7 @@ def retrieve_report(index, ctx, question):
         elif token.upper() in stocks:
             code, aid = token.upper(), None
     value = report(index, aid=aid, code=code)
-    if re.search("分析|行情|报告|股价|涨跌|成交|量比|表现|影响|离职|履历|任职", question) and "路径" not in question:
+    if wants_briefing(question):
         return briefing(index, value)
     facts = [value["title"], *value["overview"]]
     if value["codes"]:

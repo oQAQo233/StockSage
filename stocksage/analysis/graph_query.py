@@ -1,5 +1,6 @@
 """Article-local traversal keeps homonyms in different news stories separate."""
 from collections import defaultdict, deque
+import re
 
 
 def find_path(claims, start, end, max_depth=3):
@@ -46,8 +47,12 @@ def scoped_graph(repo, scope, query="", article_id="", target=""):
         elif query:
             claims = [c for c in claims if any(query in c[k] for k in ("subject", "predicate", "object"))]
         if claims:
+            paragraphs = re.findall(r"[^\n]+", graph.get("bodies", {}).get(aid, ""))
+            cited = sorted({n for c in claims[:10] for n in c["paragraphs"][:1] if 1 <= n <= len(paragraphs)})
             hits.append(dict(article_id=aid, title=a["title"], published_at=a["published_at"],
-                             claims=claims[:10], truncated=len(claims)>10))
+                             claims=claims[:10], truncated=len(claims)>10,
+                             passages=[dict(paragraph=n, quote=paragraphs[n-1][:400]) for n in cited[:4]]))
         if len(hits) >= min(repo.config.max_documents, 6):
             break
-    return dict(run_id=run["run_id"], articles=hits, note="Unreviewed graph claims. Paths show connectivity only.")
+    return dict(run_id=run["run_id"], articles=hits, note="Unreviewed graph claims. Paths show connectivity only. "
+                "Check dates and participant roles against passages. Co-mentions alone do not validate a relation.")

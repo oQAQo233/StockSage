@@ -62,7 +62,7 @@ def briefing(index, value):
             lead = s.strip()
             break
         ref = cite(key, "新闻图谱", f"{day} · {len(claims)} 条关系 · {detail}",
-                   (lead or excerpt[:220]) + (past or next((c["quote"] for c in claims if c["quote"]), "")))
+                   (lead or excerpt[:220]) + "\n" + (past or next((c["quote"] for c in claims if c["quote"]), "")))
         if past:
             pending = "消息尚待确认。" if re.search("暂无回应|尚未回应|据市场消息|被曝", excerpt+title) else ""
             history.append(f"{day} 报道「{lead or title}」{ref} {pending}履历原文「{past}」{ref} 过往离职不计作当期变动。")
@@ -73,8 +73,10 @@ def briefing(index, value):
             event_key = (day, tuple(sorted(parties.groups()))) if parties else (day, title)
             text = lead or title
             if not named and not lead:
-                text = next((_sentence(c["quote"], issuer) for c in claims
-                             if 0 < len(_sentence(c["quote"], issuer)) <= 130), "")
+                sentences = (_sentence(c["quote"], issuer) for c in claims)
+                text = next((s for s in sentences if 0 < len(s) <= 100), "")
+                if text:
+                    sources[-1]["quote"] = text
                 text = "背景提及 · " + (text or title)
             event = events.setdefault(event_key, dict(named=named, day=day, text=text, refs=[]))
             event["refs"].append(ref)
@@ -99,11 +101,13 @@ def briefing(index, value):
         lines.append(f"{stocks[symbol]['name']} {date}（基准 {window['baseline_date']}）{returns}，量比 {volume} {refs}")
 
     heading = value["title"]
-    if ranked:
+    if ranked and code:
         first = ranked[0]
         heading += f"。{first['day']} 报道「{first['text']}」" + "".join(first["refs"])
     if not code and value["codes"]:
         heading += "。直接关联 " + "、".join(stocks[k]["name"]+" "+k for k in value["codes"])
+    if not code:
+        heading += " [1]"
     if lines:
         heading += "。最近对齐行情（1/3/5 个观测交易日）为 " + lines[0]
     else:
@@ -118,6 +122,8 @@ def briefing(index, value):
             facts.append("本快照没有直接匹配该证券的新闻。")
     elif articles[aid]["duplicate_of"]:
         facts.append("重复稿，不重复计入个股报告。")
+    elif not history:
+        facts.append("**原文摘录**　" + (articles[aid]["excerpt"] or "暂无正文") + " [1]")
     if lines:
         facts.append("**报道与行情**　按北京时间发布后首个可见收盘日对齐，以前一收盘为基准。依次列未复权 1/3/5 日累计变化，量比为当日成交量相对前五日均量。")
         facts.extend("- " + line for line in lines[1:])
@@ -140,7 +146,7 @@ def briefing(index, value):
         first = cite(path["aid"], "间接报道", "提及 "+term, path["quote"])
         second = cite(path["source_aid"], "关联来源", "待核查 · "+relation_text(c), c["quote"])
         evidence = f"「{quote}」" if quote else "缺少可定位原句"
-        if quote and re.search("搭载|配备|采用", quote):
+        if quote and re.search("搭载|配备|采用", quote) and not re.search("未|不|传闻|否认|拟|或将", quote):
             evidence += " 支持产品应用线索。"
         hints.append(f"- {stocks[path['code']]['name']} · {term} {first}{second}　{evidence}")
     if hints:

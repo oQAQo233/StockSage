@@ -68,7 +68,7 @@ class FusionReports(unittest.TestCase):
         repo.config.max_documents = 5
         session = dict(id="s", scope=dict(symbols=["000001.SZ"], start_date="2026-11-01",
                        end_date="2026-11-02", as_of="2026-11-03T00:00:00Z"))
-        graph = dict(articles=[sample()["articles"]["a"]], remap={})
+        graph = dict(articles=[sample()["articles"]["a"]], remap={}, bodies={"a":"电池属于甲公司"})
         row = dict(status="matched", ts_codes=["000001.SZ"], article_id="a", published_at=graph["articles"][0]["published_at"])
         loaded = (session["scope"]["as_of"], dict(run_status="complete", run_id="r"), dict(graph=graph), [row])
         tools = build_tools(repo,None)
@@ -77,6 +77,7 @@ class FusionReports(unittest.TestCase):
             result = tools.execute("query_news_graph", dict(query="电池"), session)
             self.assertTrue(result["ok"], result)
             self.assertEqual(len(result["result"]["articles"]), 1)
+            self.assertEqual(result["result"]["articles"][0]["passages"], [dict(paragraph=1,quote="电池属于甲公司")])
             row["ts_codes"] = ["B"]
             self.assertEqual(tools.execute("query_news_graph", {}, session)["result"]["articles"], [])
 

@@ -124,7 +124,9 @@ else (()=>{
     if(promptPage!==page){
       promptPage=page;
       get("prompts").replaceChildren();
-      for(const q of questions[promptPage]||[]){
+      const choices=questions[promptPage]||[];
+      const brief=meta?.reports&&["research","events","price","volume"].includes(promptPage);
+      for(const q of brief?["分析关联股票与行情",...choices]:choices){
         const b=add(get("prompts"),"button",q);
         b.onclick=()=>{input.value=q;input.focus();};
       }
@@ -211,6 +213,7 @@ else (()=>{
         });
       }
       history=[...history,{question,answer:result.answer.slice(0,700)}].slice(-2);
+      response.scrollIntoView({block:"start"});
     }catch(err){
       response.textContent=err.name==="AbortError"?"请求已停止，请重试。":err.message;
     }finally{

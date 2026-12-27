@@ -47,3 +47,14 @@ class BriefingTests(unittest.TestCase):
         self.assertIn("缺少可用行情", text)
         self.payload["context"] = dict(page="reports", aid="b")
         self.assertIn("没有直接匹配证券", answer(self.data, self.payload)["answer"])
+
+    def test_interpretation_cannot_replace_numbers(self):
+        self.payload["context"] = dict(page="research", code="A", aid="b")
+        result = answer(self.data, self.payload, lambda _: "仍须核对业务关系[1]。")
+        self.assertIn("仍须核对业务关系", result["answer"])
+        self.assertIn("-1.50%", result["answer"])
+        for bad in ("没有引用。", "推断[9]。", "增长88%[1]。", "截断[1]", "无引用。推断[1]。"):
+            fallback = answer(self.data, self.payload, lambda _: bad)
+            self.assertNotIn(bad, fallback["answer"])
+            self.assertIn("-1.50%", fallback["answer"])
+            self.assertIn("本地查询", fallback["mode"])
